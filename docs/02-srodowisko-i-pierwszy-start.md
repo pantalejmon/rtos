@@ -189,6 +189,8 @@ FLASH 0x0800_0000                          RAM 0x2000_0000 (320 KB)
 └─────────────┘                            └──────────────┘
 ```
 
+> Od dygresji [03a](03a-konsola-lcd.md) na F746 region `RAM` z rysunku to sam DTCM (64 KB). Duże bufory, np. bufor ramki ekranu, idą do osobnego regionu SRAM1/2 (sekcja `.sram`).
+
 Kluczowe pojęcie to **LMA i VMA**. Zmienna `int x = 5;` ma adres w RAM (VMA), ale wartość 5 musi przetrwać wyłączenie zasilania, więc leży we flashu (LMA). Zapis `> REGION_RAM AT> REGION_TEXT` mówi linkerowi dokładnie to, a `Reset_Handler` kopiuje dane z `_sidata` do `_sdata.._edata`.
 
 Stos główny (MSP) obsługuje przerwania i `main()` przed startem schedulera. Od etapu 2 każde zadanie dostanie własny stos (PSP), a MSP zostanie tylko dla przerwań i jądra.

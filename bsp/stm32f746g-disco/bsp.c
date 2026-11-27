@@ -5,7 +5,10 @@
  *   HSE   25 MHz kwarc X2
  *   LD1   zielona dioda, PI1 (aktywna stanem wysokim)
  *   VCP   USART1: TX = PA9, RX = PB7 (AF7) → ST-Link → /dev/ttyACM0
+ *   LCD   RK043FN48H 480×272, równoległe RGB przez LTDC (docs/03a)
  */
+#include <string.h>
+
 #include "bsp.h"
 #include "cmsis_device.h"
 
@@ -76,6 +79,19 @@ static void gpio_set_af(GPIO_TypeDef *port, uint32_t pin, uint32_t af)
     port->AFR[pin / 8] = (port->AFR[pin / 8] & ~(0xFu << ((pin % 8) * 4))) | (af << ((pin % 8) * 4));
 }
 
+static void gpio_set_af_mask(GPIO_TypeDef *port, uint32_t pins, uint32_t af)
+{
+    for (uint32_t pin = 0; pin < 16; pin++)
+        if (pins & (1u << pin))
+            gpio_set_af(port, pin, af);
+}
+
+static void gpio_set_output(GPIO_TypeDef *port, uint32_t pin)
+{
+    port->BSRR  = 1u << (pin + 16);                                            /* najpierw stan niski */
+    port->MODER = (port->MODER & ~(3u << (pin * 2))) | (1u << (pin * 2));
+}
+
 static void led_init(void)
 {
     RCC->AHB1ENR |= RCC_AHB1ENR_GPIOIEN;
@@ -139,4 +155,127 @@ int bsp_console_getc(void)
     if (!(isr & USART_ISR_RXNE))
         return -1;
     return (int)(USART1->RDR & 0xFFu);
+}
+
+/* ---- Wyświetlacz: LTDC + RK043FN48H ------------------------------------- */
+
+#define LCD_WIDTH   480u
+#define LCD_HEIGHT  272u
+
+/* Czasy synchronizacji panelu RK043FN48H (w pikselach / liniach), te same,
+ * których używa BSP od ST (rk043fn48h.h). Ramka ma więc 41+13+480+32 = 566
+ * pikseli na linię i 10+2+272+2 = 286 linii. */
+#define LCD_HSYNC   41u
+#define LCD_HBP     13u
+#define LCD_HFP     32u
+#define LCD_VSYNC   10u
+#define LCD_VBP      2u
+#define LCD_VFP      2u
+
+/* Format L8: 1 bajt na piksel = numer koloru w tablicy CLUT kontrolera.
+ * 480 × 272 = 130 560 B — mieści się w SRAM1 (RGB565 zajęłoby 261 KB). */
+#define LTDC_PF_L8  5u
+
+static uint8_t lcd_fb[LCD_WIDTH * LCD_HEIGHT] __attribute__((section(".sram"), aligned(32)));
+
+/* Kolejność jak w enumie BSP_COLOR_* w bsp.h; wartości 0xRRGGBB. */
+static const uint32_t lcd_palette[] = {
+    0x000000,   /* BLACK  */
+    0xB4B4B4,   /* GRAY   */
+    0xFFFFFF,   /* WHITE  */
+    0x40E040,   /* GREEN  */
+    0xF0D030,   /* YELLOW */
+    0xF04040,   /* RED    */
+    0x40D0F0,   /* CYAN   */
+    0x5070F0,   /* BLUE   */
+};
+
+static void lcd_gpio_init(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOEEN | RCC_AHB1ENR_GPIOGEN | RCC_AHB1ENR_GPIOIEN
+                  | RCC_AHB1ENR_GPIOJEN | RCC_AHB1ENR_GPIOKEN;
+    (void)RCC->AHB1ENR;
+
+    /* 24 linie danych + HSYNC, VSYNC, DE, CLK (UM1907, schemat; ST BSP). */
+    gpio_set_af(GPIOE, 4, 14);                                     /* B0 */
+    gpio_set_af(GPIOG, 12, 9);                                     /* B4 — jedyny pin LTDC na AF9 */
+    gpio_set_af_mask(GPIOI, (1u << 9) | (1u << 10) | (1u << 14) | (1u << 15), 14);
+                                                                   /* VSYNC, HSYNC, CLK, R0 */
+    gpio_set_af_mask(GPIOJ, 0xEFFFu, 14);                          /* PJ0–11, PJ13–15: R1–R7, G0–G4, B1–B3 */
+    gpio_set_af_mask(GPIOK, 0x00F7u, 14);                          /* PK0–2, PK4–7: G5–G7, B5–B7, DE */
+
+    gpio_set_output(GPIOI, 12);                                    /* LCD_DISP: panel wyłączony */
+    gpio_set_output(GPIOK, 3);                                     /* LCD_BL_CTRL: podświetlenie zgaszone */
+}
+
+/* Zegar piksela z PLLSAI: wejście 1 MHz (HSE / PLLM, wspólne z głównym PLL)
+ * × N=192 = 192 MHz / R=5 = 38,4 MHz / PLLSAIDIVR=4 = 9,6 MHz.
+ * Panel chce ok. 9 MHz: 566 × 286 × 60 Hz ≈ 9,7 MHz. */
+static void lcd_clock_init(void)
+{
+    RCC->PLLSAICFGR = (RCC->PLLSAICFGR & ~(RCC_PLLSAICFGR_PLLSAIN | RCC_PLLSAICFGR_PLLSAIR))
+                    | (192u << RCC_PLLSAICFGR_PLLSAIN_Pos)
+                    | (5u   << RCC_PLLSAICFGR_PLLSAIR_Pos);
+    RCC->DCKCFGR1 = (RCC->DCKCFGR1 & ~RCC_DCKCFGR1_PLLSAIDIVR)
+                  | (1u << RCC_DCKCFGR1_PLLSAIDIVR_Pos);            /* 01 = dzielnik 4 */
+    RCC->CR |= RCC_CR_PLLSAION;
+    while (!(RCC->CR & RCC_CR_PLLSAIRDY)) { }
+
+    RCC->APB2ENR |= RCC_APB2ENR_LTDCEN;
+    (void)RCC->APB2ENR;
+}
+
+bool bsp_display_init(bsp_display_t *disp)
+{
+    lcd_gpio_init();
+    lcd_clock_init();
+
+    /* Rejestry czasu LTDC są „skumulowane”: każdy to suma poprzednich minus 1
+     * (RM0385, rozdz. 18.7). Górne pole = poziomo (piksele), dolne = pionowo (linie). */
+    LTDC->SSCR = ((LCD_HSYNC - 1u) << 16) | (LCD_VSYNC - 1u);
+    LTDC->BPCR = ((LCD_HSYNC + LCD_HBP - 1u) << 16) | (LCD_VSYNC + LCD_VBP - 1u);
+    LTDC->AWCR = ((LCD_HSYNC + LCD_HBP + LCD_WIDTH - 1u) << 16)
+               | (LCD_VSYNC + LCD_VBP + LCD_HEIGHT - 1u);
+    LTDC->TWCR = ((LCD_HSYNC + LCD_HBP + LCD_WIDTH + LCD_HFP - 1u) << 16)
+               | (LCD_VSYNC + LCD_VBP + LCD_HEIGHT + LCD_VFP - 1u);
+    LTDC->GCR  = 0;                     /* HSYNC, VSYNC, DE aktywne stanem niskim, zegar nieodwrócony */
+    LTDC->BCCR = 0;                     /* tło pod warstwami: czarne */
+    LTDC->GCR |= LTDC_GCR_LTDCEN;
+
+    memset(lcd_fb, BSP_COLOR_BLACK, sizeof lcd_fb);
+    bsp_display_flush(lcd_fb, sizeof lcd_fb);
+
+    /* Warstwa 1 na cały ekran. Okno liczy się od końca back porch (BPCR) + 1. */
+    LTDC_Layer1->WHPCR  = ((LCD_HSYNC + LCD_HBP + LCD_WIDTH - 1u) << 16) | (LCD_HSYNC + LCD_HBP);
+    LTDC_Layer1->WVPCR  = ((LCD_VSYNC + LCD_VBP + LCD_HEIGHT - 1u) << 16) | (LCD_VSYNC + LCD_VBP);
+    LTDC_Layer1->PFCR   = LTDC_PF_L8;
+    LTDC_Layer1->CACR   = 255;          /* stała przezroczystość: nieprzezroczysta */
+    LTDC_Layer1->DCCR   = 0;
+    LTDC_Layer1->BFCR   = (4u << 8) | 5u;               /* mieszanie: tylko stała alfa */
+    LTDC_Layer1->CFBAR  = (uint32_t)lcd_fb;
+    LTDC_Layer1->CFBLR  = (LCD_WIDTH << 16) | (LCD_WIDTH + 3u);   /* odstęp linii | długość linii + 3 (F7) */
+    LTDC_Layer1->CFBLNR = LCD_HEIGHT;
+    LTDC_Layer1->CR     = LTDC_LxCR_LEN;
+    LTDC->SRCR = LTDC_SRCR_IMR;         /* rejestry warstwy są buforowane: przeładuj od razu */
+
+    /* Paleta (CLUT): indeks w bitach 31..24, kolor RGB w 23..0. */
+    for (uint32_t i = 0; i < sizeof lcd_palette / sizeof lcd_palette[0]; i++)
+        LTDC_Layer1->CLUTWR = (i << 24) | lcd_palette[i];
+    LTDC_Layer1->CR |= LTDC_LxCR_CLUTEN;
+    LTDC->SRCR = LTDC_SRCR_IMR;
+
+    GPIOI->BSRR = 1u << 12;             /* LCD_DISP = 1: panel włączony */
+    GPIOK->BSRR = 1u << 3;              /* podświetlenie */
+
+    disp->fb     = lcd_fb;
+    disp->width  = LCD_WIDTH;
+    disp->height = LCD_HEIGHT;
+    return true;
+}
+
+void bsp_display_flush(const void *addr, size_t len)
+{
+    /* Bufor ramki leży w SRAM1, za D-cache. Zapis procesora mógł zostać tylko
+     * w cache — LTDC czyta prosto z RAM-u i by go nie zobaczył. */
+    SCB_CleanDCache_by_Addr((volatile void *)addr, (int32_t)len);
 }

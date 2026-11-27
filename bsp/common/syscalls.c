@@ -22,6 +22,14 @@ extern int errno;
 extern uint8_t _heap_start[];
 extern uint8_t _heap_end[];
 
+/* Domyślnie nic. Mocna definicja w aplikacji (np. app/lcd_console.c) ją zastępuje —
+ * to ten sam mechanizm „weak”, co przy handlerach przerwań w startup.c. */
+__attribute__((weak)) void console_mirror_write(const char *buf, int len)
+{
+    (void)buf;
+    (void)len;
+}
+
 int _write(int fd, const char *buf, int len)
 {
     if (fd != 1 && fd != 2) {
@@ -33,6 +41,7 @@ int _write(int fd, const char *buf, int len)
             bsp_console_putc('\r');     /* terminale oczekują CRLF */
         bsp_console_putc(buf[i]);
     }
+    console_mirror_write(buf, len);
     return len;
 }
 

@@ -52,3 +52,16 @@ int bsp_console_getc(void)
         return -1;
     return (int)(CMSDK_UART0->DATA & 0xFFu);
 }
+
+/* MPS2 w QEMU nie ma ekranu obsługiwanego przez ten projekt. */
+bool bsp_display_init(bsp_display_t *disp)
+{
+    (void)disp;
+    return false;
+}
+
+void bsp_display_flush(const void *addr, size_t len)
+{
+    (void)addr;
+    (void)len;
+}

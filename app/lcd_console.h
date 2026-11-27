@@ -1,0 +1,17 @@
+/*
+ * lcd_console.h — najprostsza konsola tekstowa na ekranie (docs/03a).
+ *
+ * Po lcd_console_init() wszystko, co idzie przez printf, pojawia się też na
+ * ekranie: 80 kolumn × 24 wiersze fontem 6×12 (11 px na wiersz), przewijanie w górę.
+ * Na płytce bez ekranu (QEMU) init zwraca false, a reszta nic nie robi.
+ */
+#ifndef LCD_CONSOLE_H
+#define LCD_CONSOLE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+bool lcd_console_init(void);
+void lcd_console_write(const char *buf, size_t len);
+
+#endif /* LCD_CONSOLE_H */

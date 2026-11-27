@@ -34,6 +34,7 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 1. [01 — Od pętli `while(1)` do RTOS-a](docs/01-od-petli-do-rtosa.md): koncepcja, przełączanie kontekstu na Cortex-M7, plan projektu
 2. [02 — Środowisko i pierwszy start](docs/02-srodowisko-i-pierwszy-start.md): narzędzia, CLion, startup, linker script, zegar 216 MHz
 3. [03 — Przełączanie kontekstu](docs/03-przelaczanie-kontekstu.md): TCB, stos nowego zadania, SVC, PendSV, round-robin
+   - [03a — Konsola na ekranie](docs/03a-konsola-lcd.md): LTDC, format L8, DTCM a SRAM, D-cache, `printf` na LCD
 4. 04 — Scheduler z priorytetami i czasem *(następny)*
 5. 05 — Synchronizacja
 
@@ -46,4 +47,4 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 
 ## Licencje
 
-Nagłówki w `third_party/`: CMSIS 6 (ARM) i cmsis-device-f7 (STMicroelectronics), oba na licencji Apache-2.0. Pliki licencji leżą w ich katalogach.
+Nagłówki w `third_party/`: CMSIS 6 (ARM) i cmsis-device-f7 (STMicroelectronics), oba na licencji Apache-2.0. Font `third_party/font6x12` pochodzi z Terminus Font (SIL OFL 1.1). Pliki licencji leżą w ich katalogach.

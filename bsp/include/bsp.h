@@ -31,4 +31,35 @@ void bsp_console_putc(char c);
 void bsp_console_write(const char *buf, size_t len);
 int  bsp_console_getc(void);   /* zwraca bajt albo -1, gdy nic nie przyszło; nie blokuje */
 
+/* Kopia wszystkiego, co printf wysyła na konsolę. Słaba funkcja w syscalls.c
+ * nic nie robi; aplikacja może ją nadpisać (app/lcd_console.c → ekran). */
+void console_mirror_write(const char *buf, int len);
+
+/* ---- Wyświetlacz (opcjonalny) ------------------------------------------- */
+
+/* Paleta: piksel w buforze ramki to numer koloru (1 bajt), nie sam kolor. */
+enum {
+    BSP_COLOR_BLACK,
+    BSP_COLOR_GRAY,
+    BSP_COLOR_WHITE,
+    BSP_COLOR_GREEN,
+    BSP_COLOR_YELLOW,
+    BSP_COLOR_RED,
+    BSP_COLOR_CYAN,
+    BSP_COLOR_BLUE,
+};
+
+typedef struct {
+    uint8_t  *fb;               /* bufor ramki: width × height bajtów, wiersz po wierszu */
+    uint16_t  width;
+    uint16_t  height;
+} bsp_display_t;
+
+/* Włącza wyświetlacz i wypełnia *disp. false = płytka nie ma ekranu (QEMU). */
+bool bsp_display_init(bsp_display_t *disp);
+
+/* Po zapisie do bufora ramki: wypchnij zmienione bajty z D-cache do RAM-u,
+ * żeby kontroler wyświetlacza je zobaczył (docs/03a, rozdz. 4). */
+void bsp_display_flush(const void *addr, size_t len);
+
 #endif /* BSP_H */

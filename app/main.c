@@ -8,6 +8,8 @@
  *               rosną, to znaczy, że SysTick + PendSV naprawdę wywłaszczają zadania
  *   raport    — co sekundę wypisuje statystyki; czekając, oddaje procesor (os_yield)
  *
+ * Wszystko, co wypisuje printf, trafia też na ekran (lcd_console.c, docs/03a).
+ *
  * Tylko zadanie raport woła printf. newlib nie jest bezpieczny dla wielu zadań:
  * dwa printf-y przerwane w połowie potrafią zepsuć wspólny bufor stdout.
  * Mutex na konsolę dojdzie w etapie 4.
@@ -15,6 +17,7 @@
 #include <stdio.h>
 
 #include "bsp.h"
+#include "lcd_console.h"
 #include "os.h"
 #include "port.h"
 
@@ -106,12 +109,14 @@ static void report_task(void *arg)
 int main(void)
 {
     bsp_init();
+    bool lcd = lcd_console_init();      /* od teraz printf pisze też na ekran */
     port_init(bsp_core_clock_hz(), OS_TICK_HZ);
 
-    printf("\n=== rtos — etap 2: przelaczanie kontekstu (round-robin) ===\n");
+    printf("\n=== rtos - etap 2: przelaczanie kontekstu (round-robin) ===\n");
     printf("plytka: %s, rdzen: %lu MHz, tick: %u Hz, kwant: %u ms\n",
            bsp_board_name(), (unsigned long)(bsp_core_clock_hz() / 1000000u),
            OS_TICK_HZ, OS_TIME_SLICE_TICKS * 1000u / OS_TICK_HZ);
+    printf("ekran: %s\n", lcd ? "konsola LCD 80x24" : "brak");
 
     os_task_create(&led_tcb,     "led",       led_task,     NULL,               1, led_stack,     SMALL_STACK_WORDS);
     os_task_create(&count_a_tcb, "licznik A", counter_task, (void *)&counter_a, 1, count_a_stack, SMALL_STACK_WORDS);

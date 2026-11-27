@@ -1,5 +1,10 @@
-add_executable(rtos main.c)
+add_executable(rtos
+    main.c
+    lcd_console.c
+    ${PROJECT_SOURCE_DIR}/third_party/font6x12/font6x12.c
+)
 set_target_properties(rtos PROPERTIES SUFFIX ".elf")
+target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x12)
 
 # Każda biblioteka OBJECT musi być wymieniona wprost: zależność przechodnia
 # (kernel → port) przekazuje tylko nagłówki, a nie pliki .o.
