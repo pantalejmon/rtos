@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2328"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#cf222e"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b78d8"/></marker></defs>
+<rect x="0" y="0" width="980" height="420" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Spójność cache: dlaczego „zapisałem, a ekran tego nie widzi”</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">procesor ma szybką kopię pamięci (D-cache); kontroler ekranu i DMA czytają prosto z RAM-u</text>
+<rect x="20" y="90" width="300" height="310" rx="8" fill="#fafafa" stroke="#cf222e" stroke-width="1.5"/>
+<text x="170" y="115" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#cf222e">Problem</text>
+<rect x="45" y="135" width="110" height="46" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="100" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">procesor</text>
+<rect x="45" y="210" width="110" height="56" rx="8" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="100" y="232.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">D-cache</text>
+<text x="100" y="248.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">x = NOWE</text>
+<rect x="45" y="300" width="250" height="46" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="170" y="325.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">RAM:  x = STARE</text>
+<rect x="190" y="135" width="105" height="46" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="242.5" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">LTDC / DMA</text>
+<line x1="100" y1="181" x2="100" y2="208" stroke="#1f2328" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="242" y1="181" x2="242" y2="298" stroke="#cf222e" stroke-width="1.6" marker-end="url(#m1)"/>
+<text x="250" y="240" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#cf222e">czyta</text>
+<text x="250" y="255" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="bold" fill="#cf222e">STARE</text>
+<text x="40" y="370" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#cf222e">zapis utknął w cache</text>
+<rect x="340" y="90" width="300" height="310" rx="8" fill="#fafafa" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="490" y="115" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1a7f37">Rozwiązanie A: clean</text>
+<rect x="365" y="135" width="110" height="46" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="420" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">procesor</text>
+<rect x="365" y="210" width="110" height="56" rx="8" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="420" y="232.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">D-cache</text>
+<text x="420" y="248.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">x = NOWE</text>
+<rect x="365" y="300" width="250" height="46" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="490" y="325.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">RAM:  x = NOWE</text>
+<rect x="510" y="135" width="105" height="46" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="562.5" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">LTDC / DMA</text>
+<line x1="420" y1="181" x2="420" y2="208" stroke="#1f2328" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="420" y1="266" x2="420" y2="298" stroke="#1a7f37" stroke-width="2.5" marker-end="url(#m2)"/>
+<text x="428" y="288" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="bold" fill="#1a7f37">clean</text>
+<line x1="562" y1="181" x2="562" y2="298" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#m2)"/>
+<text x="355" y="370" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#1a7f37">SCB_CleanDCache_by_Addr()</text>
+<text x="355" y="385" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#1a7f37">przed startem DMA</text>
+<rect x="660" y="90" width="300" height="310" rx="8" fill="#fafafa" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="810" y="115" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#3b78d8">Rozwiązanie B: bez cache</text>
+<rect x="685" y="135" width="110" height="46" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="740" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">procesor</text>
+<rect x="685" y="210" width="110" height="56" rx="8" fill="#fff" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="740" y="243" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#57606a">(pominięty)</text>
+<rect x="685" y="300" width="250" height="46" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="810" y="325.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SDRAM:  x = NOWE</text>
+<rect x="830" y="135" width="105" height="46" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="882.5" y="160.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">LTDC / DMA2D</text>
+<path d="M 740 181 C 740 230, 740 260, 740 298" fill="none" stroke="#3b78d8" stroke-width="2.5" marker-end="url(#m3)"/>
+<line x1="882" y1="181" x2="882" y2="298" stroke="#3b78d8" stroke-width="1.6" marker-end="url(#m3)"/>
+<text x="675" y="370" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#3b78d8">region MPU „bez cache”</text>
+<text x="675" y="385" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#3b78d8">(tak jest bufor ramki w SDRAM)</text>
+</svg>

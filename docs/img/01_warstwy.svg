@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d24b45"/></marker></defs>
+<rect x="0" y="0" width="900" height="520" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Warstwy projektu</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">każda warstwa korzysta tylko z tych pod sobą</text>
+<rect x="40" y="90" width="640" height="58" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="60" y="115" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">aplikacja</text>
+<text x="60" y="135" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">app/</text>
+<text x="240" y="125" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">zadania: pulpit, konsola, dioda, dotyk</text>
+<rect x="40" y="158" width="640" height="58" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="60" y="183" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">sterowniki</text>
+<text x="60" y="203" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">drivers/</text>
+<text x="240" y="193" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">UART z DMA, DMA2D, I2C, dotyk — sprzęt + obiekty RTOS-a</text>
+<rect x="40" y="226" width="640" height="58" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="60" y="251" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">jądro RTOS-a</text>
+<text x="60" y="271" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">kernel/</text>
+<text x="240" y="261" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">zadania, scheduler, semafory, mutexy, kolejki — czyste C</text>
+<rect x="40" y="294" width="640" height="58" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="60" y="319" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">rdzeń Cortex-M7</text>
+<text x="60" y="339" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">port/</text>
+<text x="240" y="329" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">PendSV, SVC, SysTick, sekcje krytyczne — kilka stron asemblera</text>
+<rect x="40" y="362" width="640" height="58" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
+<text x="60" y="387" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">płytka</text>
+<text x="60" y="407" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">bsp/</text>
+<text x="240" y="397" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">zegary, piny, UART, SDRAM, ekran, linker script</text>
+<rect x="40" y="430" width="640" height="58" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="60" y="455" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">sprzęt</text>
+<text x="240" y="465" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">STM32F746G-DISCO (albo QEMU)</text>
+<line x1="710" y1="100" x2="710" y2="460" stroke="#57606a" stroke-width="2" marker-end="url(#m0)"/>
+<text x="724" y="150" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">wywołania</text>
+<text x="724" y="166.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">idą w dół</text>
+<rect x="718" y="365" width="165" height="60" rx="8" fill="#fff" stroke="#d24b45" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="728" y="388" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#d24b45">zmiana płytki =</text>
+<text x="728" y="404.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#d24b45">nowy katalog w bsp/</text>
+<line x1="716" y1="395" x2="683" y2="395" stroke="#d24b45" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#m1)"/>
+<text x="724" y="255" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">przerwania</text>
+<text x="724" y="271" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">wracają w górę</text>
+<text x="724" y="287" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">przez „callbacki”</text>
+</svg>

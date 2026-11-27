@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a6700"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b78d8"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0" y="0" width="900" height="470" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Stany zadania</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">w każdej chwili działa dokładnie jedno zadanie</text>
+<rect x="60" y="200" width="190" height="70" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="155" y="229.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">GOTOWE</text>
+<text x="155" y="246.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">czeka na procesor</text>
+<rect x="355" y="100" width="190" height="70" rx="8" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="450" y="129.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">DZIAŁA</text>
+<text x="450" y="146.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">wykonuje się teraz</text>
+<rect x="355" y="340" width="190" height="70" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="450" y="369.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">CZEKA</text>
+<text x="450" y="386.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">na czas albo zdarzenie</text>
+<rect x="660" y="100" width="200" height="70" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="760" y="129.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">ZAKOŃCZONE</text>
+<text x="760" y="146.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">funkcja zadania wróciła</text>
+<path d="M 150 198 C 170 130, 260 115, 352 122" fill="none" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="140" y="140" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1a7f37">scheduler wybiera</text>
+<path d="M 360 160 C 320 200, 290 225, 253 230" fill="none" stroke="#9a6700" stroke-width="1.6" marker-end="url(#m1)"/>
+<text x="300" y="218" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#9a6700">wywłaszczenie</text>
+<text x="300" y="233" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#9a6700">albo koniec kwantu</text>
+<line x1="470" y1="172" x2="470" y2="337" stroke="#3b78d8" stroke-width="1.6" marker-end="url(#m2)"/>
+<text x="480" y="250" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3b78d8">os_delay(), semafor,</text>
+<text x="480" y="266.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3b78d8">mutex, kolejka…</text>
+<path d="M 353 380 C 260 380, 170 340, 155 273" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#m3)"/>
+<text x="120" y="380" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">minął czas /</text>
+<text x="120" y="396.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">przyszło zdarzenie</text>
+<line x1="547" y1="135" x2="657" y2="135" stroke="#57606a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#m3)"/>
+<text x="602" y="127" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">return</text>
+</svg>

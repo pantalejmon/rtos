@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e9b4f"/></marker></defs>
+<rect x="0" y="0" width="980" height="600" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Mapa pamięci STM32F746G-DISCO (stan po etapie 5)</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">cztery rodzaje pamięci — każda do czegoś innego</text>
+<text x="137.5" y="110" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">Flash</text>
+<text x="137.5" y="130" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#57606a">1 MB</text>
+<rect x="30" y="145" width="215" height="300" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
+<rect x="40" y="155" width="195" height="34" rx="5" fill="#ffffff" stroke="#d24b45" stroke-width="1"/>
+<text x="137.5" y="177" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">tablica wektorów</text>
+<rect x="40" y="195" width="195" height="84" rx="5" fill="#ffffff" stroke="#d24b45" stroke-width="1"/>
+<text x="137.5" y="242" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kod (.text)</text>
+<rect x="40" y="285" width="195" height="54" rx="5" fill="#ffffff" stroke="#d24b45" stroke-width="1"/>
+<text x="137.5" y="317" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">stałe (.rodata)</text>
+<rect x="40" y="345" width="195" height="34" rx="5" fill="#ffffff" stroke="#d24b45" stroke-width="1"/>
+<text x="137.5" y="367" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">wartości początkowe .data</text>
+<text x="34" y="463" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">0x0800 0000</text>
+<text x="30" y="490" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">nie znika po wyłączeniu</text>
+<text x="30" y="507" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">tylko do odczytu</text>
+<text x="30" y="524" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">(zapis = programowanie)</text>
+<text x="377.5" y="110" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">DTCM</text>
+<text x="377.5" y="130" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#57606a">64 KB</text>
+<rect x="270" y="145" width="215" height="300" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<rect x="280" y="155" width="195" height="44" rx="5" fill="#ffffff" stroke="#2e9b4f" stroke-width="1"/>
+<text x="377.5" y="182" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">.data + .bss</text>
+<rect x="280" y="205" width="195" height="84" rx="5" fill="#ffffff" stroke="#2e9b4f" stroke-width="1"/>
+<text x="377.5" y="252" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">TCB i stosy zadań</text>
+<rect x="280" y="295" width="195" height="34" rx="5" fill="#ffffff" stroke="#2e9b4f" stroke-width="1"/>
+<text x="377.5" y="317" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sterta (malloc)</text>
+<rect x="280" y="335" width="195" height="44" rx="5" fill="#ffffff" stroke="#2e9b4f" stroke-width="1"/>
+<text x="377.5" y="362" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">stos główny MSP</text>
+<text x="274" y="463" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">0x2000 0000</text>
+<text x="270" y="490" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">najszybsza: 0 cykli czekania</text>
+<text x="270" y="507" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">bez cache</text>
+<text x="270" y="524" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">LTDC i DMA1 jej NIE widzą</text>
+<text x="617.5" y="110" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">SRAM1/2</text>
+<text x="617.5" y="130" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#57606a">256 KB</text>
+<rect x="510" y="145" width="215" height="300" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<rect x="520" y="155" width="195" height="34" rx="5" fill="#ffffff" stroke="#db7f1a" stroke-width="1"/>
+<text x="617.5" y="177" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">bufor DMA konsoli</text>
+<rect x="520" y="195" width="195" height="184" rx="5" fill="#ffffff" stroke="#db7f1a" stroke-width="1"/>
+<text x="617.5" y="292" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">(wolne)</text>
+<text x="514" y="463" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">0x2001 0000</text>
+<text x="510" y="490" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">widzą ją DMA i LTDC</text>
+<text x="510" y="507" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">za D-cache → przed DMA:</text>
+<text x="510" y="524" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">SCB_CleanDCache…</text>
+<text x="857.5" y="110" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">SDRAM</text>
+<text x="857.5" y="130" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#57606a">8 MB</text>
+<rect x="750" y="145" width="215" height="300" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<rect x="760" y="155" width="195" height="64" rx="5" fill="#ffffff" stroke="#7a55d3" stroke-width="1"/>
+<text x="857.5" y="192" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">bufor ramki ekranu</text>
+<text x="857.5" y="215" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#57606a">RGB565, 255 KB</text>
+<rect x="760" y="225" width="195" height="154" rx="5" fill="#ffffff" stroke="#7a55d3" stroke-width="1"/>
+<text x="857.5" y="307" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">(wolne 7,9 MB)</text>
+<text x="754" y="463" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">0xC000 0000</text>
+<text x="750" y="490" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">zewnętrzna kość (FMC)</text>
+<text x="750" y="507" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">MPU: zwykła pamięć</text>
+<text x="750" y="524" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">bez cache</text>
+<path d="M 236 362 C 262 362, 252 180, 278 178" fill="none" stroke="#2e9b4f" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#m0)"/>
+<text x="150" y="590" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">Strzałka: Reset_Handler kopiuje wartości początkowe zmiennych z Flasha do DTCM.</text>
+</svg>

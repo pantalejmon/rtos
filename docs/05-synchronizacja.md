@@ -1,67 +1,79 @@
 # 05 — Synchronizacja
 
-Ten dokument opisuje etap 4 z planu: sekcje krytyczne przez `BASEPRI`, czekanie z limitem czasu, semafory, mutexy z dziedziczeniem priorytetu i kolejki. Teoria jest w [01, „Synchronizacja i komunikacja”](01-od-petli-do-rtosa.md#synchronizacja-i-komunikacja). Tutaj opisujemy implementację i demo, które pokazuje każdy mechanizm na płytce.
+> **W skrócie**
+> - Zadania i przerwania muszą się porozumiewać i dzielić zasoby (UART, ekran, wspólne zmienne) tak, żeby nic się nie popsuło.
+> - Do tego RTOS daje trzy narzędzia: **semafor** (sygnał „coś się stało”), **mutex** (klucz do zasobu) i **kolejkę** (skrzynka na dane).
+> - Każde z nich pozwala zadaniu **czekać bez marnowania procesora**, także z limitem czasu.
+> - Na płytce: UART już nie gubi bajtów, przycisk budzi zadanie przez semafor, a na pulpicie widać klasyczny błąd zwany inwersją priorytetów i jego lekarstwo (40 ms zamiast 210 ms czekania).
 
-Od tego etapu dwa stare problemy są rozwiązane:
+**Czego się nauczysz:** sekcje krytyczne i strefy priorytetów przerwań (BASEPRI), czekanie na obiekt z limitem czasu, jak działają semafor, mutex i kolejka, czym jest inwersja priorytetów i jak ją leczy dziedziczenie priorytetu.
 
-- **UART nie gubi bajtów.** W etapie 1 drugi znak `Hi` przepadał. Teraz każdy bajt zabiera przerwanie i wkłada do kolejki. Linia 65 znaków dociera w całości.
-- **`printf` z wielu zadań.** Mutex pilnuje, żeby naraz pisało jedno zadanie.
+**Potrzebujesz:** [04](04-scheduler-priorytetowy.md) (priorytety, usypianie, lista śpiących).
 
-## 1. Co doszło w repozytorium
+---
+
+## 1. Problem: wspólne rzeczy
+
+Od etapu 2 zadanie może zostać przerwane w **dowolnej** instrukcji. Kłopot zaczyna się, gdy dwa zadania, albo zadanie i przerwanie, korzystają z tej samej rzeczy:
+
+- dwa zadania wypisują tekst przez `printf`, więc linie mieszają się albo psuje się bufor biblioteki,
+- przerwanie dopisuje do listy w chwili, gdy zadanie ją przegląda, więc lista się rwie,
+- przerwanie odbiera bajt, a zadanie ma go obsłużyć. Jak mu go przekazać i jak je obudzić?
+
+![Trzy narzędzia synchronizacji](img/05_narzedzia.svg)
+
+| Narzędzie | Analogia | Kiedy | W demie |
+|---|---|---|---|
+| **sekcja krytyczna** | „nie przeszkadzać” na kilka sekund | kilka instrukcji, których nic nie może przerwać | wnętrze jądra |
+| **semafor** | licznik żetonów | „coś się wydarzyło”, zwykle z przerwania do zadania | przycisk, koniec DMA |
+| **mutex** | klucz do łazienki | wyłączny dostęp do zasobu na dłużej | UART i ekran (`con_mutex`) |
+| **kolejka** | taśma w sklepie | przekazanie danych | bajty z UART-u |
+
+## 2. Co doszło w repozytorium
 
 | Plik | Zawartość |
 |---|---|
-| `port/cortex-m7/include/port_config.h` | `PORT_MAX_SYSCALL_BASEPRI`: granica przerwań, które mogą wołać API RTOS-a |
-| `port/cortex-m7/include/port.h` | sekcja krytyczna przez `BASEPRI`, `port_in_isr()` |
-| `port/cortex-m7/context_switch.S` | PendSV: `BASEPRI` zamiast `cpsid i` |
-| `kernel/include/os.h` | `os_sem_t`, `os_mutex_t`, `os_queue_t`, `OS_OK` / `OS_TIMEOUT` / `OS_ERROR`, nowe pola TCB |
-| `kernel/src/task.c` | kolejki czekających, `os_sched_block`, `os_sched_wake_one`, `os_sched_set_prio` |
+| `port/cortex-m7/include/port_config.h` | granica przerwań, które mogą wołać API RTOS-a |
+| `port/cortex-m7/include/port.h` | sekcja krytyczna przez BASEPRI, `port_in_isr()` |
+| `kernel/include/os.h` | `os_sem_t`, `os_mutex_t`, `os_queue_t`, wyniki `OS_OK` / `OS_TIMEOUT` / `OS_ERROR` |
+| `kernel/src/task.c` | kolejki czekających, usypianie z limitem czasu, zmiana priorytetu w locie |
 | `kernel/src/sync.c` | semafor, mutex, kolejka |
-| `bsp/…/bsp.c` | przerwanie odbioru USART1, przycisk B1 (EXTI11), słabe callbacki |
-| `app/main.c` | demo: konsola z komendami, przycisk, inwersja priorytetów, pulpit na ekranie |
+| `bsp/…/bsp.c` | przerwanie odbioru UART, przycisk B1 (EXTI11) |
+| `app/main.c` | konsola z komendami, przycisk, scenariusz inwersji, pulpit |
 
-## 2. Sekcja krytyczna przez BASEPRI
+## 3. Sekcja krytyczna i dwie strefy przerwań
 
-Do etapu 3 sekcja krytyczna wyłączała **wszystkie** przerwania (`PRIMASK`). To bezpieczne, ale opóźnia także przerwania, które z jądrem nie mają nic wspólnego, np. szybką pętlę regulacji silnika.
+**Sekcja krytyczna** to fragment kodu, w którym nikt nie może przeszkodzić: na chwilę blokujemy przerwania. Do etapu 3 blokowaliśmy **wszystkie** (rejestr PRIMASK). To bezpieczne, ale opóźnia też przerwania, które z RTOS-em nie mają nic wspólnego, np. szybkie sterowanie silnikiem.
 
-`BASEPRI` maskuje tylko przerwania o priorytecie liczbowo **większym lub równym** wpisanej wartości, czyli mniej pilne. Dzielimy więc priorytety NVIC na dwie strefy:
+Od tego etapu używamy rejestru **BASEPRI**, który blokuje tylko przerwania **mniej pilne niż podana granica**. Priorytety przerwań dzielą się więc na dwie strefy:
 
-```
-priorytet NVIC (F746: 0–15, mniejszy = pilniejszy)
+![Strefy priorytetów przerwań](img/05_basepri.svg)
 
- 0 ─┐  strefa „poza RTOS-em”: nigdy nie maskowane przez jądro,
- …  │  ale NIE WOLNO im wołać żadnej funkcji os_*
- 4 ─┘
- 5 ─┐  ◄── PORT_MAX_SYSCALL_PRIO (BASEPRI = 0x50)
- …  │  strefa „z RTOS-em”: maskowane w sekcjach krytycznych,
-15 ─┘  wolno im wołać os_sem_give, os_queue_send_isr
-       (tu są też SysTick i PendSV)
-```
+> [!WARNING]
+> **Uwaga na kierunek!** W przerwaniach (NVIC) **mniejsza** liczba oznacza pilniejsze przerwanie: 0 jest najważniejsze. Przy zadaniach RTOS-a jest odwrotnie: większa liczba oznacza ważniejsze zadanie. To dwa różne systemy numeracji.
+
+- **Strefa 0–4, „poza RTOS-em”:** jądro nigdy ich nie blokuje, ale **nie wolno** im wołać żadnej funkcji `os_*`.
+- **Strefa 5–15, „z RTOS-em”:** w sekcji krytycznej czekają. Wolno im wołać `os_sem_give()` i `os_queue_send_isr()`.
 
 ```c
-static inline uint32_t port_enter_critical(void) {
-    uint32_t old = __get_BASEPRI();
-    __asm volatile("cpsid i; msr basepri, %0; dsb; isb; cpsie i" :: "r"(0x50) : "memory");
-    return old;                      // exit przywraca starą wartość → sekcje mogą się zagnieżdżać
-}
+uint32_t s = port_enter_critical();     // BASEPRI = 0x50: przerwania 5–15 czekają
+… kilka instrukcji, np. zmiana listy …
+port_exit_critical(s);                  // przywróć — sekcje mogą się zagnieżdżać
 ```
 
-`cpsid i` / `cpsie i` wokół zapisu to obejście erraty 837070 rdzenia Cortex-M7 r0p1, który jest w F746. Według niej nowa wartość BASEPRI może zacząć działać o jedną instrukcję za późno.
+> [!WARNING]
+> **Pułapka nr 1:** po resecie **każde** przerwanie ma priorytet 0, czyli jest w strefie „poza RTOS-em”. Jeśli takie przerwanie zawoła `os_sem_give`, może wejść w środek zmiany list jądra. Efekt: rzadki, losowy HardFault. Dlatego w `main()` każde przerwanie, które rozmawia z RTOS-em, dostaje priorytet jawnie:
+> ```c
+> console_init(PORT_MAX_SYSCALL_PRIO);            // UART i DMA: 5
+> bsp_button_irq_enable(PORT_MAX_SYSCALL_PRIO + 1); // przycisk: 6
+> ```
 
-PendSV też przeszedł na BASEPRI wokół `os_pick_next()`. Wartość 0x50 dociera tam przez `port_config.h`: same `#define`, bez typów C, więc może go dołączyć asembler.
+> [!NOTE]
+> **Dla dociekliwych:** SysTick też potrzebuje sekcji krytycznej. Ma najniższy priorytet (15), więc przerwanie UART (5) może go przerwać w połowie budzenia zadań. Dlatego `os_sched_tick()` działa w `port_enter_critical()`. A `cpsid i`/`cpsie i` wokół zapisu BASEPRI to obejście błędu rdzenia r0p1 (errata 837070), opisanego w [03](03-przelaczanie-kontekstu.md).
 
-Najczęstszy błąd: przerwanie z priorytetem 0 (domyślnym po resecie!) woła `os_sem_give`. Sekcja krytyczna go nie zatrzyma, więc przerwanie może wejść w środek zmiany list jądra. Dlatego w `main()` każde takie przerwanie dostaje priorytet jawnie:
+## 4. Czekanie: na obiekt i na czas jednocześnie
 
-```c
-bsp_console_rx_irq_enable(PORT_MAX_SYSCALL_PRIO);       // 5 na F746
-bsp_button_irq_enable(PORT_MAX_SYSCALL_PRIO + 1u);      // 6
-```
-
-Druga konsekwencja: **SysTick też potrzebuje sekcji krytycznej**. Ma najniższy priorytet, więc przerwanie UART (5) może go przerwać w połowie budzenia zadań. Dlatego `os_sched_tick()` działa teraz w `port_enter_critical()`.
-
-## 3. Czekanie: kolejki obiektów i limit czasu
-
-Zadanie może czekać na dwie rzeczy naraz: na obiekt (semafor, mutex, kolejka) i na upływ czasu. TCB dostało do tego drugie pole listy:
+Zadanie może czekać na dwie rzeczy naraz: na obiekt (semafor, mutex, kolejka) **i** na upływ czasu („czekaj na przycisk najwyżej 5 sekund”). TCB dostało do tego drugie pole listy:
 
 ```
                  next (kolejka obiektu, posortowana po priorytecie)
@@ -74,83 +86,101 @@ sleep_head → led (1500) → przycisk (1630) → niski (2500) → NULL
 
 Kto pierwszy, ten budzi:
 
-- **obiekt** (`os_sem_give`) → `os_sched_wake_one()` zdejmuje zadanie z obu list, `wait_result = OS_OK`,
-- **SysTick** (minął czas) → `wake_task(…, OS_TIMEOUT)` też zdejmuje je z obu.
+- **obiekt** (np. `os_sem_give`) zdejmuje zadanie z obu list, wynik: `OS_OK`,
+- **SysTick** (minął czas) też zdejmuje je z obu list, wynik: `OS_TIMEOUT`.
 
-Kolejka czekających jest **posortowana po priorytecie**, więc obiekt zawsze budzi najważniejsze czekające zadanie. Przy równych priorytetach budzi to, które czeka dłużej.
+Kolejka czekających jest **posortowana po priorytecie**, więc obiekt zawsze budzi najważniejsze z czekających zadań. Przy równych priorytetach budzi to, które czeka dłużej.
+
+| Parametr `timeout` | Znaczenie |
+|---|---|
+| `0` | nie czekaj: spróbuj i od razu wróć |
+| `OS_WAIT_FOREVER` | czekaj bez limitu |
+| liczba | czekaj najwyżej tyle ticków (ms) |
 
 ### Jeden wzór dla wszystkich obiektów
 
 ```c
 for (;;) {
     c = port_enter_critical();
-    if (zasób dostępny)     { weź; port_exit_critical(c); return OS_OK; }
-    if (czas minął)         { port_exit_critical(c); return OS_TIMEOUT; }
-    os_sched_block(&obiekt->waiters, pozostały_czas);   // zgłasza PendSV
-    port_exit_critical(c);                               // ← tu przełączenie, śpimy
-    if (os_current_tcb->wait_result == OS_TIMEOUT) return OS_TIMEOUT;
+    if (zasób dostępny)  { weź; port_exit_critical(c); return OS_OK; }
+    if (czas minął)      { port_exit_critical(c); return OS_TIMEOUT; }
+    os_sched_block(&obiekt->waiters, pozostały_czas);   // zgłasza przełączenie
+    port_exit_critical(c);                               // ← tu zadanie zasypia
+    if (obudził nas limit czasu) return OS_TIMEOUT;
     // obudził nas obiekt — spróbuj jeszcze raz
 }
 ```
 
-Najważniejszy moment jest w `port_exit_critical()`. PendSV był zgłoszony wewnątrz sekcji, ale BASEPRI go maskował. W chwili obniżenia BASEPRI PendSV od razu się wykonuje i przełącza na inne zadanie. Wracamy z `port_exit_critical()` dopiero po obudzeniu, czasem po kilku sekundach.
+Najciekawszy moment to `port_exit_critical()`. Przełączenie zgłoszone wewnątrz sekcji czekało, bo BASEPRI blokował PendSV. W chwili wyjścia z sekcji PendSV od razu się wykonuje i przełącza na inne zadanie. Z `port_exit_critical()` wracamy dopiero po obudzeniu, czasem po kilku sekundach.
 
-Druga próba (pętla) jest potrzebna, bo między obudzeniem a dostaniem procesora zasób mogło zabrać zadanie ważniejsze. Strona oddająca (`give`, `unlock`, `send`) tylko zwalnia zasób i budzi czekającego.
+Druga próba (pętla) jest potrzebna, bo między obudzeniem a dostaniem procesora zasób mogło zabrać ważniejsze zadanie.
 
-## 4. Semafor: przycisk
+## 5. Semafor: przycisk
 
 ```c
-void bsp_button_callback(void) {          // w przerwaniu EXTI
-    os_sem_give(&button_sem);
+void bsp_button_callback(void) {          // w przerwaniu od przycisku
+    os_sem_give(&button_sem);             // „ktoś nacisnął” — i tyle
 }
 
 static void button_task(void *arg) {
     for (;;) {
-        os_sem_take(&button_sem, OS_WAIT_FOREVER);   // śpi, nie zużywa CPU
-        …
+        os_sem_take(&button_sem, OS_WAIT_FOREVER);   // śpi, nie zużywa procesora
+        … cała obsługa: licznik, printf, opóźnienia …
     }
 }
 ```
 
-To flaga z kroku 1 dokumentu 01, ale zadanie nie sprawdza jej w kółko, tylko śpi. Przerwanie robi minimum, a cała obsługa (`printf`, opóźnienia) jest w zadaniu.
+> [!TIP]
+> **Analogia: licznik żetonów.** `give` dokłada żeton, `take` zabiera. Gdy żetonów nie ma, `take` czeka, aż ktoś doda. Przerwanie tylko wrzuca żeton (to trwa mikrosekundy), a całą robotę wykonuje zadanie w swoim tempie.
 
-Semafor **zlicza**, więc gdy styk przycisku drga i daje 5 przerwań, licznik dojdzie do 5. Zadanie odczekuje 30 ms i zjada nadmiarowe sygnały: `while (os_sem_take(&s, 0) == OS_OK) bounces++`. Na F746G-DISCO licznik drgań zostaje na 0, bo przycisk B1 ma na płytce filtr RC.
+To ta sama flaga co w kroku 1 rozdziału [01](01-od-petli-do-rtosa.md), ale zadanie nie sprawdza jej w kółko, tylko śpi, dopóki przerwanie go nie obudzi.
 
-## 5. Kolejka: bajty z UART-u
+Semafor **zlicza**. Gdy styk przycisku drga i daje 5 przerwań, licznik dojdzie do 5. Zadanie odczekuje 30 ms i „zjada” nadmiarowe żetony: `while (os_sem_take(&s, 0) == OS_OK) drgania++`. Na F746G-DISCO licznik drgań zostaje na 0, bo przycisk ma na płytce filtr RC.
+
+## 6. Kolejka: bajty z UART-u
 
 ```c
-void bsp_console_rx_callback(uint8_t byte) {         // w przerwaniu USART1, co ~87 µs przy 115200
+void bsp_console_rx_callback(uint8_t byte) {        // przerwanie UART, co ~87 µs
     if (os_queue_send_isr(&rx_queue, &byte) != OS_OK)
-        rx_dropped++;                                 // pełna — przerwanie nie może czekać
+        rx_dropped++;                                // pełna — przerwanie nie może czekać
 }
 
 static void console_task(void *arg) {
     for (;;) {
-        os_queue_receive(&rx_queue, &b, OS_WAIT_FOREVER);
+        os_queue_receive(&rx_queue, &b, OS_WAIT_FOREVER);   // śpi, dopóki nic nie przyszło
         …składanie linii, echo, komendy…
     }
 }
 ```
 
-Kolejka to bufor kołowy (`read_idx`, `write_idx`, `count`) i dwie kolejki czekających: `readers` (pusta, czekamy na dane) i `writers` (pełna, czekamy na miejsce). Elementy są **kopiowane** (`memcpy`), więc nadawca może od razu użyć swojej zmiennej ponownie.
+> [!TIP]
+> **Analogia: taśma przy kasie.** Klient (przerwanie) kładzie towary na taśmę, kasjer (zadanie) zdejmuje je w tej samej kolejności. Gdy taśma jest pusta, kasjer czeka. Gdy jest pełna, klient czeka, a przerwanie czekać nie może, więc bajt przepada (licznik `zgubione`).
 
-Bufor 128 B wystarcza z zapasem. Zadanie `konsola` ma priorytet 4, więc odbiera bajty na bieżąco. Wklejenie długiego tekstu do terminala nie gubi znaków: pulpit pokazuje `zgubione: kolejka 0, sprzet 0`.
+> [!IMPORTANT]
+> **W naszym kodzie:** w etapie 4 ten kod był w `app/main.c`. Od etapu 5 kolejka odbioru i callback przerwania są w sterowniku `drivers/console.c`, a zadanie woła `console_getc()` ([06](06-sterowniki.md)).
 
-## 6. Mutex i inwersja priorytetów
+Kolejka to bufor kołowy: wskaźnik czytania, wskaźnik pisania i licznik. Do tego dwie kolejki czekających: `readers` (pusta, czekamy na dane) i `writers` (pełna, czekamy na miejsce). Elementy są **kopiowane**, więc nadawca może od razu użyć swojej zmiennej ponownie.
 
-### Scenariusz z demo
+Efekt: wklejenie długiego tekstu do terminala nie gubi znaków. W etapie 1 ginął już drugi bajt.
 
-```
-ms od początku sekundy:  500      510  520                          720  750
-niski  (1)  lock ███████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░███ unlock
-wysoki (5)                 ↓ lock… czeka………………………………………………………………………………………┘ dostaje
-sredni (3)                      ████████████████████████████████████
-                                  200 ms liczenia, mutexu w ogóle nie używa
-```
+## 7. Mutex i inwersja priorytetów
 
-Bez dziedziczenia `wysoki` czeka, aż `sredni` skończy, choć `sredni` z mutexem nie ma nic wspólnego. Czas czekania najważniejszego zadania zależy od zadania o średnim priorytecie. W systemie czasu rzeczywistego to błąd i właśnie on restartował Mars Pathfindera.
+> [!TIP]
+> **Analogia: klucz do łazienki.** Jest jeden klucz. Kto go weźmie, ten korzysta; reszta czeka przy drzwiach. Oddać klucz może tylko ten, kto go wziął (mutex ma **właściciela**, semafor nie ma).
 
-### Dziedziczenie priorytetu
+### Scenariusz z dema
+
+W każdej sekundzie, w 500 ms, rozgrywa się klasyczna sytuacja:
+
+1. **niski** (priorytet 1) bierze mutex i ma pracę na 50 ms,
+2. po 10 ms budzi się **wysoki** (priorytet 5) i chce ten sam mutex, więc czeka,
+3. po kolejnych 10 ms budzi się **średni** (priorytet 3) i liczy 200 ms. Mutexu w ogóle nie potrzebuje, ale ma wyższy priorytet niż niski, więc go wywłaszcza.
+
+![Inwersja priorytetów](img/05_inwersja.svg)
+
+**Bez dziedziczenia** wysoki czeka, aż średni skończy liczyć, choć średni z mutexem nie ma nic wspólnego. Czas czekania najważniejszego zadania zależy od mniej ważnego. W systemie czasu rzeczywistego to poważny błąd: właśnie on w 1997 roku restartował sondę Mars Pathfinder.
+
+### Lekarstwo: dziedziczenie priorytetu
 
 ```c
 os_sched_block(&m->waiters, left);                    // wysoki zasypia w kolejce mutexu
@@ -158,55 +188,45 @@ if (m->owner->prio < self->prio)
     os_sched_set_prio(m->owner, self->prio);          // niski dostaje priorytet 5
 ```
 
-Teraz `sredni` (3) nie może wywłaszczyć `niski` (5). `niski` kończy pracę, a w `unlock`:
+Teraz średni (3) nie może wywłaszczyć niskiego, który ma chwilowo priorytet 5. Niski kończy pracę, a w `unlock`:
 
 ```c
-os_sched_wake_one(&m->waiters);                       // budzi wysoki
-os_sched_set_prio(self, inherited_prio(self));        // niski wraca do 1 → PendSV → wysoki rusza
+os_sched_wake_one(&m->waiters);                       // budzi wysokiego
+os_sched_set_prio(self, inherited_prio(self));        // niski wraca do 1 → przełączenie na wysokiego
 ```
 
-`inherited_prio()` przegląda wszystkie mutexy, które zadanie dalej trzyma (lista `held` w TCB). Jeśli na któryś czeka ktoś ważny, priorytet zostaje podniesiony. Dlatego TCB ma też `base_prio`, czyli priorytet nadany przy tworzeniu.
-
-`os_sched_set_prio()` musi przestawić zadanie w kolejce, w której akurat jest:
-
-| Stan zadania | Co robi |
+| Ustawienie w `os_config.h` | Wysoki czekał na mutex |
 |---|---|
-| RUNNING | wyjmuje z `ready[stary]`, wstawia na **początek** `ready[nowy]` (niezmiennik z docs/04), PendSV |
-| READY | wyjmuje z `ready[stary]`, wstawia na koniec `ready[nowy]` |
-| BLOCKED na obiekcie | przestawia w kolejce obiektu (jest posortowana po priorytecie) |
+| `OS_MUTEX_PRIO_INHERITANCE 1` | **40 ms**: tyle, ile niski jeszcze trzymał mutex |
+| `OS_MUTEX_PRIO_INHERITANCE 0` | **210 ms**: aż średni skończy liczyć |
 
-### Wynik
+> [!NOTE]
+> **Dla dociekliwych: dlaczego 210, a nie 250 ms?** `busy_ms()` liczy czas zegara, a nie czas procesora. Niski „pracuje” do 550 ms zegara. Kiedy po 720 ms dostaje procesor z powrotem, jego 50 ms już minęło, więc od razu oddaje mutex. Wysoki czeka od 510 do 720 ms.
 
-| | `wysoki` czekał na mutex |
-|---|---|
-| `OS_MUTEX_PRIO_INHERITANCE 1` (płytka i QEMU) | **40 ms**: tyle, ile `niski` jeszcze trzymał mutex |
-| `OS_MUTEX_PRIO_INHERITANCE 0` (QEMU) | **210 ms**: aż `sredni` skończy liczyć |
-
-Dlaczego 210, a nie 250 ms: `busy_ms()` liczy czas zegara (`os_ticks`), a nie czas procesora. `niski` „pracuje” do 550 ms zegara. Kiedy po 720 ms dostaje procesor z powrotem, jego 50 ms już minęło i od razu oddaje mutex.
+> [!NOTE]
+> **Dla dociekliwych: co robi `os_sched_set_prio()`.** Zmiana priorytetu musi przestawić zadanie w kolejce, w której akurat jest. Działające zadanie idzie na **początek** kolejki nowego priorytetu (niezmiennik z [04](04-scheduler-priorytetowy.md)). Gotowe idzie na koniec. Czekające na obiekt jest przestawiane w kolejce obiektu, bo ta jest posortowana po priorytecie. TCB ma też `base_prio`, czyli priorytet nadany przy tworzeniu, i listę trzymanych mutexów `held`: po oddaniu jednego mutexu zadanie może wciąż mieć podniesiony priorytet przez inny.
 
 ### Ograniczenia naszego mutexu
 
-- **Nie jest rekurencyjny.** Drugi `lock` w tym samym zadaniu zwraca `OS_ERROR` zamiast się zakleszczyć.
-- **Dziedziczenie jest jednopoziomowe.** Jeśli właściciel mutexu A sam czeka na mutex B, właściciel B nie dostaje podniesionego priorytetu. Pełne, łańcuchowe dziedziczenie wymaga przejścia całego łańcucha. To dobre ćwiczenie, ale w praktyce lepiej nie zagnieżdżać mutexów.
-- **Tylko z zadań.** Z przerwania `os_mutex_lock` zwraca `OS_ERROR`, bo przerwanie nie ma priorytetu zadania, które mogłoby dziedziczyć, ani nie może czekać.
+- **Nie jest rekurencyjny.** Drugi `lock` w tym samym zadaniu zwraca `OS_ERROR`, zamiast się zawiesić.
+- **Dziedziczenie jest jednopoziomowe.** Jeśli właściciel mutexu A sam czeka na mutex B, właściciel B nie dostaje podniesionego priorytetu. W praktyce lepiej nie zagnieżdżać mutexów.
+- **Tylko z zadań.** Z przerwania `os_mutex_lock` zwraca `OS_ERROR`, bo przerwanie nie może czekać.
 
-## 7. Konsola na UART, pulpit na ekranie
+## 8. Konsola na UART, pulpit na ekranie
 
 Od tego etapu ekran i UART mają różne role:
 
-- **Ekran** to pulpit. Rysuje go tylko zadanie `top`, przez `lcd_console_write()`. Kopiowanie `printf` na ekran jest wyłączone (`lcd_console_mirror(false)`).
+- **Ekran** to pulpit. Rysuje go tylko zadanie `top`, co sekundę.
 - **UART** to interaktywna konsola. Zadanie `konsola` odsyła echo wpisywanych znaków i obsługuje komendy:
 
 | Komenda | Co robi |
 |---|---|
 | `help` | lista komend |
-| `top` | pulpit na UART: ta sama migawka, co na ekranie |
+| `top` | pulpit na UART, ta sama migawka, co na ekranie |
 | `reset` | zeruje maksymalny czas czekania w inwersji |
-| inna linia | `odebrano N znakow: "…"`, test, czy nic nie ginie |
+| inna linia | `odebrano N znakow: "…"`, czyli test, czy nic nie ginie |
 
-Wszystko, co pisze na UART lub ekran, robi to pod mutexem `con_mutex`. Ten sam mutex chroni migawkę statystyk, którą `top` zapisuje, a `konsola` czyta przy komendzie `top`. Gdy `konsola` wypisuje pulpit przez UART (~40 ms), a `top` (6) chce w tym czasie odświeżyć ekran, `konsola` (4) dziedziczy priorytet 6. To drugi, mimowolny przykład dziedziczenia w demie.
-
-Pulpit z płytki:
+Wszystko, co pisze na UART lub ekran, robi to pod mutexem `con_mutex`. Gdy `konsola` wypisuje pulpit przez UART (~40 ms), a `top` (priorytet 6) chce w tym czasie odświeżyć ekran, `konsola` (4) dziedziczy priorytet 6. To drugi, mimowolny przykład dziedziczenia w demie.
 
 ```
 === rtos - etap 4: synchronizacja ===               t = 4 s
@@ -224,25 +244,33 @@ przelaczen/s: 12   spoznienie top: 0 ms
 inwersja priorytetow (dziedziczenie: wlaczone)
   wysoki czekal na mutex: 40 ms (max 40 ms)
 uart: odebrano 0 B, zgubione: kolejka 0, sprzet 0
-  ostatnia linia: ""
 przycisk: 0 nacisniec (drgania styku: 0 przerwan)
 ```
 
-Nowa kolumna **stan** rozróżnia dwa rodzaje czekania: `spi` (`os_delay`, tylko lista śpiących) i `czeka` (na obiekt: `konsola` na kolejkę, `przycisk` na semafor). `top` zużywa teraz 0,2% zamiast 3,3%, bo nie wysyła tabeli przez UART co sekundę, tylko rysuje ją w RAM-ie ekranu.
+Kolumna **stan** rozróżnia dwa rodzaje czekania: `spi` (czeka tylko na czas, `os_delay`) i `czeka` (na obiekt: `konsola` na kolejkę, `przycisk` na semafor).
 
-> **Uwaga przy testach:** port `/dev/ttyACM0` może czytać tylko jeden program naraz. Jeśli konsola szeregowa w CLion jest otwarta, a w drugim terminalu działa `cat` albo `picocom`, oba dzielą się bajtami i każdy widzi tekst z dziurami.
+---
 
-## 8. Ćwiczenia
+## Sprawdź sam
 
-1. **Inwersja na płytce.** Ustaw `OS_MUTEX_PRIO_INHERITANCE 0` w `os_config.h`, wgraj i obserwuj pulpit. Potem zmień `INV_MID_BUSY_MS` i sprawdź, że czas czekania `wysoki` rośnie razem z nim.
-2. **Kolejka za mała.** Zmień `rx_buf` na 4 bajty i obniż priorytet `konsola` do 1, poniżej `sredni`. Wklej do terminala długi tekst w chwili, gdy `sredni` liczy: licznik `zgubione: kolejka` wzrośnie.
-3. **Przerwanie w złej strefie.** Daj przerwaniu UART priorytet 0 (`bsp_console_rx_irq_enable(0)`) i wklejaj długie teksty. Prędzej czy później listy jądra się zepsują: HardFault albo zawieszenie. Taki błąd jest rzadki i losowy, dlatego tak trudno go znaleźć.
-4. **Limit czasu.** Przerób `button_task` tak, żeby czekał na semafor najwyżej 5 s (`os_sem_take(&button_sem, 5000)`), a przy `OS_TIMEOUT` wypisywał „nikt nie naciska”.
+1. **Inwersja na płytce.** Ustaw `OS_MUTEX_PRIO_INHERITANCE 0` w `os_config.h`, wgraj i obserwuj pulpit. Potem zmień `INV_MID_BUSY_MS` w `main.c` i sprawdź, że czas czekania wysokiego rośnie razem z nim.
+2. **Za mała kolejka.** Zmień bufor odbioru na 4 bajty i obniż priorytet `konsola` do 1, poniżej `sredni`. Wklej do terminala długi tekst w chwili, gdy `sredni` liczy. Licznik „zgubione: kolejka” wzrośnie.
+3. **Przerwanie w złej strefie.** Daj przerwaniu UART priorytet 0 i wklejaj długie teksty. Prędzej czy później listy jądra się zepsują: HardFault albo zawieszenie. Taki błąd jest rzadki i losowy, dlatego tak trudno go znaleźć.
+4. **Limit czasu.** Przerób `button_task`, żeby czekał na semafor najwyżej 5 s (`os_sem_take(&button_sem, 5000)`), a przy `OS_TIMEOUT` wypisywał „nikt nie naciska”.
 
-## 9. Co dalej: etap 5
+## Słowniczek
 
-Sterowniki pod RTOS-em, czyli połączenie przerwań, DMA i obiektów z tego etapu:
+- **sekcja krytyczna**: kilka instrukcji, których nic nie może przerwać.
+- **BASEPRI**: rejestr „blokuj przerwania słabsze niż X”.
+- **semafor**: licznik żetonów; sygnał „coś się stało”.
+- **mutex**: klucz do zasobu; ma właściciela.
+- **kolejka**: skrzynka na kopie danych, w kolejności przyjścia.
+- **timeout**: limit czasu czekania.
+- **inwersja priorytetów**: ważne zadanie czeka przez mniej ważne.
+- **dziedziczenie priorytetu**: właściciel mutexu chwilowo dostaje priorytet czekającego.
 
-- **UART z DMA.** Zadanie zleca wysłanie bufora i czeka na semafor, który daje przerwanie „DMA skończyło”. `printf` przestanie zjadać procesor na czekanie na każdy znak (3,3% w etapie 3).
-- **SDRAM** przez FMC, a potem pełny kolor na ekranie i **DMA2D**.
-- **Dotyk** (FT5336 po I2C): przerwanie od kontrolera dotyku, semafor, zadanie czyta współrzędne.
+Pełny słowniczek: [docs/README.md](README.md#słowniczek).
+
+---
+
+[← 04 — Scheduler z priorytetami](04-scheduler-priorytetowy.md) · [Spis treści](README.md) · [06 — Sterowniki pod RTOS-em →](06-sterowniki.md)

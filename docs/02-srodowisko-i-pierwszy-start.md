@@ -1,21 +1,30 @@
 # 02 — Środowisko i pierwszy start
 
-Ten dokument opisuje narzędzia, strukturę repozytorium i to, co dzieje się od resetu do pierwszego `printf`. Kończy się etapem 1 z planu: działa startup, linker script, zegar 216 MHz, SysTick, dioda LD1 i `printf` przez UART.
+> **W skrócie**
+> - Program na mikrokontroler kompilujemy na komputerze specjalnym kompilatorem i wgrywamy przez programator ST-LINK wbudowany w płytkę.
+> - Po włączeniu zasilania nie ma żadnego systemu: procesor czyta dwa słowa z pamięci i skacze do naszego kodu. Wszystko dalej, łącznie z przygotowaniem zmiennych, robimy sami.
+> - W tym rozdziale uruchamiamy zegar 216 MHz, licznik czasu SysTick, diodę i `printf` w terminalu.
 
-Dopóki nie ma płytki, ten sam kod uruchamiamy w **QEMU** na maszynie `mps2-an500`, czyli emulowanym Cortex-M7. Jądro i port są wspólne, zmienia się tylko katalog `bsp/`.
+**Czego się nauczysz:** jakie narzędzia są potrzebne i po co każde, jak wygląda repozytorium, co dzieje się od resetu do `main()`, czym jest linker script i mapa pamięci, skąd bierze się 216 MHz i jak `printf` trafia do terminala.
+
+**Potrzebujesz:** [01](01-od-petli-do-rtosa.md) (wystarczy przejrzeć).
+
+---
 
 ## 1. Narzędzia
+
+Na komputerze kompilujemy program dla **innego** procesora (ARM zamiast x86). Taki kompilator nazywa się *cross-compiler*, a komplet narzędzi wokół niego to *toolchain*.
 
 | Narzędzie | Do czego | Pakiet Ubuntu |
 |---|---|---|
 | `arm-none-eabi-gcc` | kompilator C dla Cortex-M | `gcc-arm-none-eabi` |
-| newlib / newlib-nano | biblioteka C (`printf`, `memcpy`, `malloc`) | `libnewlib-arm-none-eabi` |
-| `objcopy`, `size`, `objdump` | `.elf` → `.bin`/`.hex`, rozmiar sekcji, disassembly | `binutils-arm-none-eabi` |
-| CMake + Ninja | budowanie, presety dla CLion | `cmake`, `ninja-build` |
-| OpenOCD | wgrywanie i serwer GDB przez ST-Link | `openocd` |
+| newlib / newlib-nano | biblioteka C (`printf`, `memcpy`, `malloc`) w wersji dla mikrokontrolerów | `libnewlib-arm-none-eabi` |
+| `objcopy`, `size`, `objdump` | `.elf` → `.bin`/`.hex`, rozmiar sekcji, podgląd asemblera | `binutils-arm-none-eabi` |
+| CMake + Ninja | budowanie; presety widzi CLion | `cmake`, `ninja-build` |
+| OpenOCD | wgrywanie i debugowanie przez ST-LINK | `openocd` |
 | stlink-tools | `st-info --probe`: szybki test, czy płytka odpowiada | `stlink-tools` |
 | QEMU | emulator Cortex-M7 do pracy bez płytki | `qemu-system-arm` |
-| `gdb-multiarch` | debugger ARM z linii poleceń (CLion ma własny) | `gdb-multiarch` |
+| `gdb-multiarch` | debugger z linii poleceń (CLion ma własny) | `gdb-multiarch` |
 | picocom | terminal szeregowy `/dev/ttyACM0` | `picocom` |
 
 Instalacja, jednorazowo:
@@ -24,269 +33,300 @@ Instalacja, jednorazowo:
 sudo ./tools/setup-host.sh
 ```
 
-Skrypt instaluje pakiety, przeładowuje reguły udev (dostęp do ST-Linka bez roota) i dodaje użytkownika do grupy `dialout` (dostęp do `/dev/ttyACM0`).
+Skrypt instaluje pakiety, przeładowuje reguły udev (dostęp do ST-LINK-a bez roota) i dodaje użytkownika do grupy `dialout` (dostęp do `/dev/ttyACM0`).
 
-> **STM32CubeCLT zamiast pakietów z Ubuntu.** Dokument 01 wspominał CubeCLT. Do budowania wystarczają pakiety systemowe. CubeCLT przyda się później, bo zawiera STM32CubeProgrammer i pliki SVD. Ściąga się go ze strony ST po zalogowaniu. Żeby budować jego kompilatorem, podaj `-DARM_TOOLCHAIN_DIR=/opt/st/stm32cubeclt_<wersja>/GNU-tools-for-STM32/bin`.
+> [!NOTE]
+> **Dla dociekliwych: STM32CubeCLT.** To pakiet narzędzi od ST. Do budowania wystarczą pakiety systemowe, ale CubeCLT zawiera STM32CubeProgrammer i pliki SVD (opisy rejestrów dla debuggera). Żeby budować jego kompilatorem, podaj `-DARM_TOOLCHAIN_DIR=/opt/st/stm32cubeclt_<wersja>/GNU-tools-for-STM32/bin`.
 
 ## 2. Struktura repozytorium
 
 ```
 rtos/
 ├── CMakeLists.txt            główny plik, wybór płytki przez RTOS_BOARD
-├── CMakePresets.json         qemu-debug, f746-debug, f746-release (CLion = profile)
-├── cmake/arm-none-eabi.cmake toolchain file
-├── app/                      aplikacja (main.c) + cele flash / qemu
-├── kernel/                   jądro — czyste C, bez rejestrów
-│   ├── include/os.h          publiczne API (z planem kolejnych etapów)
-│   ├── include/os_config.h   OS_TICK_HZ, limity
-│   └── src/tick.c            licznik ticków
-├── port/cortex-m7/           rdzeń: SysTick, priorytety, sekcje krytyczne, HardFault
+├── CMakePresets.json         qemu-debug, f746-debug, f746-release (w CLion = profile)
+├── cmake/arm-none-eabi.cmake opis toolchaina dla CMake
+├── app/                      aplikacja: main.c, konsola na ekranie, cele flash / qemu
+├── drivers/                  sterowniki pod RTOS-em (od etapu 5)
+├── kernel/                   jądro RTOS-a — czyste C, bez rejestrów
+├── port/cortex-m7/           rdzeń: PendSV, SVC, SysTick, sekcje krytyczne, HardFault
 ├── bsp/
-│   ├── include/bsp.h         interfejs płytki (wspólny)
+│   ├── include/bsp.h         interfejs płytki (wspólny dla wszystkich płytek)
 │   ├── common/               startup.c, syscalls.c, sections.ld (wspólne)
-│   ├── stm32f746g-disco/     zegary 216 MHz, LD1, USART1, linker script, openocd.cfg
-│   └── qemu-mps2-an500/      UART CMSDK, „dioda” w konsoli, linker script
-├── third_party/              nagłówki CMSIS 6 (ARM) i STM32F7 (ST), licencja Apache-2.0
+│   ├── stm32f746g-disco/     nasza płytka: zegary, piny, UART, SDRAM, ekran, linker script
+│   └── qemu-mps2-an500/      emulator: UART, „dioda” w konsoli
+├── third_party/              nagłówki CMSIS (ARM, ST) i font
 ├── tools/                    setup-host.sh, qemu.sh, flash.sh, serial.sh
 ├── .run/                     gotowe konfiguracje uruchomieniowe CLion
-└── docs/                     ta dokumentacja
+└── docs/                     ten kurs
 ```
 
-Zależności między warstwami (CMake):
+Jak katalogi zależą od siebie (rysunek warstw jest w [01](01-od-petli-do-rtosa.md#6-plan-projektu)):
 
 ```
-app ──► kernel ──► port ──► cmsis_device (nagłówki CMSIS + cmsis_device.h płytki)
-  └───► bsp  ───────────────►┘
+app ──► drivers ──► kernel ──► port ──► cmsis_device (nagłówki CMSIS + opis płytki)
+  │        └──────► bsp ──────────────►┘
+  └─────────────────►
 ```
 
-`port` dołącza `cmsis_device.h`, a ten plik dostarcza płytka. Na F746 zawiera on `stm32f746xx.h`, w QEMU minimalny opis rdzenia. Dzięki temu port nie wie, na jakiej płytce działa.
-
-Wszystkie biblioteki są typu `OBJECT`, a nie `STATIC`. Handlery przerwań w startupie są słabe (`weak`), a linker nie wyciąga z archiwum `.a` pliku tylko po to, żeby nadpisać symbol słaby. Z bibliotekami statycznymi `SysTick_Handler` z portu po cichu by przepadł.
-
-Pułapka bibliotek `OBJECT`: zależność przechodnia przekazuje tylko nagłówki, a nie pliki `.o`. Dlatego `app/CMakeLists.txt` wymienia wprost wszystkie trzy biblioteki (`kernel port bsp`). Bez `port` linker zgłasza `undefined reference to 'port_init'`.
+> [!NOTE]
+> **Dla dociekliwych: dlaczego biblioteki CMake są typu `OBJECT`.** Obsługi przerwań w startupie są „słabe” (`weak`): to domyślne, puste wersje, które można zastąpić własną funkcją o tej samej nazwie. Linker nie wyciąga pliku z archiwum `.a` tylko po to, żeby zastąpić słaby symbol. Z bibliotekami `STATIC` nasz `SysTick_Handler` po cichu by przepadł. Biblioteki `OBJECT` dokładają wszystkie pliki `.o` wprost. Pułapka: zależność przechodnia przekazuje wtedy tylko nagłówki, dlatego `app/CMakeLists.txt` wymienia wszystkie biblioteki (`drivers kernel port bsp`).
 
 ## 3. Budowanie z linii poleceń
 
 ```bash
 cmake --preset qemu-debug                    # konfiguracja → build/qemu-debug/
 cmake --build --preset qemu-debug            # kompilacja → build/qemu-debug/app/rtos.elf
-cmake --build --preset qemu-debug -t qemu    # uruchom w QEMU (wyjście: Ctrl+A, X)
+cmake --build --preset qemu-debug -t qemu    # uruchom w QEMU (wyjście: Ctrl+A, potem X)
 
 cmake --preset f746-debug
 cmake --build --preset f746-debug            # → build/f746-debug/app/rtos.{elf,bin,hex,map}
-cmake --build --preset f746-debug -t flash   # wgraj przez ST-Link
+cmake --build --preset f746-debug -t flash   # wgraj przez ST-LINK
+tools/serial.sh                              # terminal UART (wyjście: Ctrl+A, potem Ctrl+X)
 ```
 
-Po każdym linkowaniu widać zajętość pamięci (`--print-memory-usage`) i rozmiary sekcji (`size`). Plik `rtos.map` pokazuje, która funkcja ile zajmuje i gdzie leży.
+Po każdym linkowaniu widać zajętość pamięci, np. `DTCM: 24816 B / 64 KB`. Plik `rtos.map` pokazuje, która funkcja ile zajmuje i gdzie leży.
+
+| Plik | Co to |
+|---|---|
+| `rtos.elf` | program z informacjami dla debuggera (nazwy funkcji, numery linii) |
+| `rtos.bin` | sam obraz pamięci Flash, bajt po bajcie |
+| `rtos.hex` | to samo w formacie tekstowym Intel HEX |
+| `rtos.map` | mapa: gdzie leży każda funkcja i zmienna |
 
 ## 4. CLion
 
 ### Otwarcie projektu
 
 1. *File → Open* → katalog `rtos`. CLion wykryje `CMakePresets.json`.
-2. *Settings → Build, Execution, Deployment → CMake*: profile `qemu-debug`, `f746-debug` i `f746-release` pochodzą z presetów. Włącz te, których używasz (checkbox *Enable profile*). Domyślny profil `Debug` (z kompilatorem hosta) możesz wyłączyć, bo dla tego projektu nie zadziała.
-3. Toolchain nie wymaga ustawień. Kompilator ARM wskazuje `cmake/arm-none-eabi.cmake`, a debugger *Bundled GDB* w CLion obsługuje ARM.
+2. *Settings → Build, Execution, Deployment → CMake*: profile `qemu-debug`, `f746-debug` i `f746-release` pochodzą z presetów. Włącz te, których używasz (*Enable profile*). Domyślny profil `Debug`, z kompilatorem komputera, możesz wyłączyć, bo dla tego projektu nie zadziała.
+3. Toolchain nie wymaga ustawień. Kompilator ARM wskazuje `cmake/arm-none-eabi.cmake`, a *Bundled GDB* w CLion obsługuje ARM.
 
-Profil wybierasz z listy obok przycisku Build. Cel `rtos` buduje firmware. Cele `qemu` i `flash` po zbudowaniu uruchamiają QEMU albo wgrywają program na płytkę.
-
-### Uruchamianie bez płytki (QEMU)
-
-Gotowe konfiguracje w katalogu `.run/` są typu *CMake Application* bez pliku wykonywalnego. Zielony trójkąt (Shift+F10) buduje wtedy tylko wskazany cel CMake:
+### Gotowe konfiguracje (katalog `.run/`)
 
 | Konfiguracja | Cel CMake | Profil | Co robi |
 |---|---|---|---|
-| **Build: rtos** | `rtos` | `qemu-debug` / `f746-debug` | buduje `rtos.elf` (oraz `.bin`, `.hex`) |
-| **QEMU: run** | `qemu` | `qemu-debug` | buduje `rtos`, potem uruchamia QEMU. Wyjście programu jest w oknie *Build*, a QEMU zatrzymujesz czerwonym kwadratem |
-| **F746: flash** | `flash` | `f746-debug` | buduje `rtos` i wgrywa przez ST-Link |
+| **Build: rtos** | `rtos` | dowolny | buduje `rtos.elf` (oraz `.bin`, `.hex`) |
+| **QEMU: run** | `qemu` | `qemu-debug` | buduje i uruchamia w QEMU; wyjście w oknie *Build*, zatrzymanie czerwonym kwadratem |
+| **F746: flash** | `flash` | `f746-debug` | buduje i wgrywa przez ST-LINK |
+| **Płytka: konsola UART** | — | — | `tools/serial.sh`, picocom 115200 |
 
-Profil wybierasz z listy obok konfiguracji. Cel `qemu` istnieje tylko w profilu QEMU, a `flash` tylko w profilach F746. Jeśli chcesz interaktywnej konsoli (Ctrl+A, X), uruchom `tools/qemu.sh` w terminalu.
+> [!WARNING]
+> **Pułapka:** port `/dev/ttyACM0` może czytać tylko jeden program naraz. Jeśli konsola w CLion jest otwarta, a w terminalu działa `picocom`, oba dzielą się bajtami i każdy widzi tekst z dziurami.
 
-Do debugowania utwórz konfigurację **Embedded GDB Server** (*Run → Edit Configurations → + → Embedded GDB Server*):
+### Debugowanie w QEMU
+
+Utwórz konfigurację **Embedded GDB Server** (*Run → Edit Configurations → + → Embedded GDB Server*):
 
 | Pole | Wartość |
 |---|---|
-| Name | `QEMU: debug` |
-| Target | `rtos` |
-| Executable binary | `rtos` |
+| Target / Executable binary | `rtos` |
 | Debugger | Bundled GDB |
 | Upload executable | **Never** (QEMU sam ładuje ELF) |
 | 'target remote' args | `tcp:localhost:1234` |
-| GDB Server | `qemu-system-arm` (pełna ścieżka: `/usr/bin/qemu-system-arm`) |
+| GDB Server | `/usr/bin/qemu-system-arm` |
 | GDB Server args | `-M mps2-an500 -nographic -kernel $CMakeCurrentProductFile$ -S -gdb tcp::1234` |
 
-Profil CMake musi być `qemu-debug`. Teraz Debug (Shift+F9) uruchamia QEMU zatrzymane na resecie, podłącza GDB i zatrzymuje się na breakpointach. Wyjście programu widać w zakładce konsoli serwera GDB.
+Profil CMake: `qemu-debug`. Debug (Shift+F9) uruchamia QEMU zatrzymane na resecie i zatrzymuje się na breakpointach.
 
-Wariant w dwóch krokach: najpierw uruchom gotową konfigurację **QEMU: gdb server** (QEMU wypisze `czeka na GDB: localhost:1234` i zatrzyma się na resecie). Potem uruchom w trybie Debug konfigurację **Remote Debug** (*+ → Remote Debug*) z takimi polami:
+Bez CLion: `tools/qemu.sh --debug` w jednym terminalu i `gdb-multiarch build/qemu-debug/app/rtos.elf -ex "target remote :1234"` w drugim.
 
-| Pole | Wartość |
-|---|---|
-| Name | `QEMU: attach` |
-| Debugger | Bundled GDB |
-| 'target remote' args | `tcp:localhost:1234` |
-| Symbol file | `/home/jan/projekty/rtos/build/qemu-debug/app/rtos.elf` (ścieżka bezwzględna, wybierz przyciskiem …) |
-| Sysroot | puste |
+### Debugowanie na płytce
 
-Ten wariant nie buduje programu przed startem, więc najpierw zbuduj cel `rtos` w profilu `qemu-debug`.
+Konfiguracja **OpenOCD Download & Run**: Target `rtos`, Debugger Bundled GDB, Board config file `bsp/stm32f746g-disco/openocd.cfg`, Download *If updated*, Reset *Init*. Profil `f746-debug`.
 
-Alternatywa bez CLion: `tools/qemu.sh --debug` w jednym terminalu i `gdb-multiarch build/qemu-debug/app/rtos.elf -ex "target remote :1234"` w drugim.
+> [!NOTE]
+> **Dla dociekliwych: podgląd rejestrów peryferiów.** Z plikiem SVD (`STM32F746.svd`, jest w STM32CubeCLT) CLion pokazuje rejestry RCC, GPIO czy USART z nazwami pól: w trakcie debugowania *Peripherals → Load .svd file*.
 
-### Uruchamianie na płytce (gdy przyjdzie)
-
-Konfiguracja **OpenOCD Download & Run** (*+ → OpenOCD Download & Run*):
-
-| Pole | Wartość |
-|---|---|
-| Name | `F746: debug` |
-| Target / Executable | `rtos` |
-| Debugger | Bundled GDB |
-| Board config file | `bsp/stm32f746g-disco/openocd.cfg` |
-| Download | If updated |
-| Reset | Init |
-
-Profil CMake: `f746-debug`. Konsolę UART otwiera gotowa konfiguracja **Płytka: konsola UART** (`tools/serial.sh`, picocom 115200).
-
-### Podgląd rejestrów peryferiów (opcjonalnie)
-
-CLion potrafi pokazać rejestry RCC, GPIO czy USART z nazwami pól w zakładce *Peripherals* debuggera. Potrzebuje do tego pliku SVD (`STM32F746.svd`, jest w STM32CubeCLT albo w repozytorium `cmsis-svd`). W trakcie debugowania: *Peripherals → Load .svd file*.
+---
 
 ## 5. Od resetu do `main()`
 
 ### Co robi rdzeń sam
 
-Po resecie Cortex-M7 czyta dwa pierwsze słowa z adresu 0. Na F746 flash 0x0800_0000 jest tam widoczny dzięki aliasowi BOOT0=0.
+Po resecie procesor nie wie nic o C, zmiennych ani `main()`. Robi dokładnie dwie rzeczy:
 
-1. Słowo 0 trafia do MSP. To `_estack`, czyli koniec RAM.
-2. Słowo 1 to adres `Reset_Handler`, pod który rdzeń skacze.
+1. czyta słowo spod adresu 0 i wpisuje je do wskaźnika stosu (MSP). To `_estack`, koniec pamięci RAM;
+2. czyta słowo spod adresu 4 i skacze pod ten adres. To nasz `Reset_Handler`.
 
-Nie ma żadnego BIOS-u, więc od tego miejsca wszystko robi nasz kod.
+Na F746 pod adresem 0 widać początek Flasha (0x0800_0000), dzięki zworce BOOT0 = 0. **Nie ma żadnego BIOS-u**, więc od tego miejsca wszystko robi nasz kod.
+
+![Od resetu do main()](img/02_od_resetu_do_main.svg)
 
 ### `bsp/common/startup.c`
 
-- **Tablica wektorów** `vector_table[]` w sekcji `.isr_vector`. Najpierw jest 16 wyjątków rdzenia, potem przerwania układu z plików `irq_handlers.inc`/`irq_vectors.inc` płytki. Dla F746 są one wygenerowane z `IRQn_Type` w `stm32f746xx.h` (98 wektorów).
-- **Słabe handlery.** Każdy handler jest aliasem `Default_Handler`. Żeby obsłużyć przerwanie, wystarczy w dowolnym pliku zdefiniować funkcję o tej nazwie, np. `void USART1_IRQHandler(void)`.
-- **`Reset_Handler`** wykonuje kolejno:
+- **Tablica wektorów** `vector_table[]` to lista adresów: pierwszy wpis to początkowy stos, dalej adresy obsługi każdego przerwania. Najpierw 16 wyjątków rdzenia, potem 98 przerwań układu (z plików `irq_*.inc` płytki).
+- **Słabe obsługi przerwań.** Każda jest domyślnie aliasem `Default_Handler`. Żeby obsłużyć przerwanie, wystarczy w dowolnym pliku napisać funkcję o tej nazwie, np. `void USART1_IRQHandler(void)`, a linker weźmie ją zamiast domyślnej.
+- **`Reset_Handler`** kolejno:
   1. włącza FPU (CP10/CP11 w `SCB->CPACR`). Musi to być pierwsza czynność, bo kompilujemy z `-mfloat-abi=hard` i kompilator może użyć rejestrów `s0–s31` w dowolnym kodzie,
   2. ustawia `VTOR` na tablicę wektorów,
-  3. kopiuje `.data` z flasha do RAM,
+  3. kopiuje `.data` z Flasha do RAM,
   4. zeruje `.bss`,
   5. wywołuje `__libc_init_array()` (konstruktory),
   6. wywołuje `main()`.
-- **`Default_Handler`** zapisuje `IPSR`, czyli numer aktywnego wyjątku (16 + numer IRQ). Gdy program „wisi” w `Default_Handler`, w debuggerze sprawdź zmienną `active_exception`.
 
-### Linker script
+### Po co kopiowanie `.data` i zerowanie `.bss`
 
-Plik płytki (`STM32F746NGHx.ld`) definiuje tylko `MEMORY` i rozmiary sterty i stosu. Układ sekcji jest wspólny i leży w `bsp/common/sections.ld`:
-
-```
-FLASH 0x0800_0000                          RAM 0x2000_0000 (320 KB)
-┌─────────────┐                            ┌──────────────┐
-│ .isr_vector │                            │ .data        │◄─┐ kopiowane przez Reset_Handler
-│ .text       │                            │ .bss         │  │ zerowane przez Reset_Handler
-│ .rodata     │                            │ sterta 8 KB  │  │ malloc (_sbrk)
-│ init_array  │                            │   ...wolne   │  │
-│ wartości    │────────────────────────────┼──────────────┼──┘
-│ .data (LMA) │                            │ stos MSP 4KB │ ◄─ _estack (koniec RAM)
-└─────────────┘                            └──────────────┘
+```c
+int licznik = 5;    // .data: ma wartość początkową
+int bufor[100];     // .bss: ma być wyzerowany
 ```
 
-> Od dygresji [03a](03a-konsola-lcd.md) na F746 region `RAM` z rysunku to sam DTCM (64 KB). Duże bufory, np. bufor ramki ekranu, idą do osobnego regionu SRAM1/2 (sekcja `.sram`).
+Zmienna `licznik` mieszka w RAM-ie, bo program ją zmienia. Ale RAM po wyłączeniu zasilania zapomina wszystko, więc **wartość 5 musi leżeć we Flashu**. `Reset_Handler` kopiuje ją do RAM-u przed `main()`. Zmienne bez wartości (`.bss`) C gwarantuje jako zera, więc trzeba je wyzerować. Tego też nikt nie zrobi za nas.
 
-Kluczowe pojęcie to **LMA i VMA**. Zmienna `int x = 5;` ma adres w RAM (VMA), ale wartość 5 musi przetrwać wyłączenie zasilania, więc leży we flashu (LMA). Zapis `> REGION_RAM AT> REGION_TEXT` mówi linkerowi dokładnie to, a `Reset_Handler` kopiuje dane z `_sidata` do `_sdata.._edata`.
+> [!NOTE]
+> **Dla dociekliwych: LMA i VMA.** Zmienna `.data` ma dwa adresy: **VMA**, gdzie mieszka w czasie działania (RAM), i **LMA**, gdzie leży jej wartość początkowa (Flash). W linker scripcie zapisuje się to jako `> REGION_RAM AT> REGION_TEXT`. `Reset_Handler` kopiuje dane z `_sidata` (LMA) do `_sdata.._edata` (VMA).
 
-Stos główny (MSP) obsługuje przerwania i `main()` przed startem schedulera. Od etapu 2 każde zadanie dostanie własny stos (PSP), a MSP zostanie tylko dla przerwań i jądra.
+> [!TIP]
+> **`Default_Handler`.** Gdy program „wisi” w `Default_Handler`, w debuggerze sprawdź zmienną `active_exception`: to numer przerwania, które nie ma obsługi (16 + numer IRQ).
 
-### Zegar 216 MHz (`bsp/stm32f746g-disco/bsp.c`)
+## 6. Linker script i mapa pamięci
 
-Po resecie rdzeń działa na wewnętrznym HSI 16 MHz. `clock_init()` przełącza go na PLL zasilane z kwarcu HSE 25 MHz:
+**Linker** skleja skompilowane pliki w jeden program i decyduje, pod jakim adresem co leży. Instrukcję dostaje w pliku *linker script*:
 
-```
-HSE 25 MHz ─► /M=25 ─► 1 MHz ─► ×N=432 ─► 432 MHz ─┬─► /P=2 ─► SYSCLK 216 MHz ─┬─► AHB  216 MHz
-                                                    └─► /Q=9 ─► 48 MHz (USB)    ├─► APB1  54 MHz (/4)
-                                                                                └─► APB2 108 MHz (/2) ─► USART1
-```
+- plik płytki (`STM32F746NGHx.ld`) mówi, **jakie pamięci są** i gdzie,
+- wspólny `bsp/common/sections.ld` mówi, **co gdzie trafia** (kod, stałe, zmienne, sterta, stos).
+
+![Mapa pamięci](img/02_mapa_pamieci.svg)
+
+| Pamięć | Rozmiar | Co u nas w niej leży | Cecha |
+|---|---|---|---|
+| **Flash** | 1 MB | kod, stałe, wartości początkowe zmiennych | nie znika po wyłączeniu; zapis = programowanie |
+| **DTCM** | 64 KB | zmienne, TCB, stosy zadań, sterta, stos przerwań | najszybsza, bez cache; LTDC i DMA1 jej nie widzą |
+| **SRAM1/2** | 256 KB | bufory DMA (sekcja `.sram`) | widzą ją DMA i ekran; jest za pamięcią podręczną (cache) |
+| **SDRAM** | 8 MB | bufor ramki ekranu (od etapu 5) | zewnętrzna kość; wymaga inicjalizacji |
+
+> [!NOTE]
+> **Historia zmian:** na początku cały RAM (320 KB) był jednym regionem. W dygresji [03a](03a-konsola-lcd.md) podzieliliśmy go na DTCM i SRAM, bo kontroler ekranu nie widzi DTCM. W [06](06-sterowniki.md) doszła SDRAM.
+
+## 7. Zegar 216 MHz (`bsp/stm32f746g-disco/bsp.c`)
+
+Po resecie rdzeń działa na wewnętrznym, niezbyt dokładnym oscylatorze HSI 16 MHz. `clock_init()` przełącza go na pętlę PLL zasilaną z kwarcu 25 MHz.
+
+![Drzewo zegarów](img/02_drzewo_zegarow.svg)
+
+> [!TIP]
+> **Analogia: skrzynia biegów.** Kwarc to silnik o stałych obrotach. PLL to przekładnia: najpierw dzieli do 1 MHz (÷M), potem mnoży do 432 MHz (×N), potem dzieli do potrzebnych wartości (÷P, ÷Q). Szyny APB to wolniejsze biegi dla peryferiów, które nie potrzebują pełnej prędkości.
 
 Kolejność ma znaczenie:
 
-1. włączyć zegar PWR i ustawić skalę napięcia 1,
-2. włączyć HSE i poczekać na `HSERDY`,
+1. włączyć zegar modułu zasilania (PWR) i ustawić skalę napięcia 1,
+2. włączyć kwarc HSE i poczekać, aż się ustabilizuje (`HSERDY`),
 3. skonfigurować PLL i ją włączyć,
-4. włączyć **over-drive** (`ODEN` i `ODSWEN`), bez którego rdzeń nie przekroczy 180 MHz,
-5. ustawić **7 cykli oczekiwania flasha**, zanim zegar wzrośnie. Odwrotna kolejność kończy się odczytem śmieci z flasha,
-6. ustawić dzielniki szyn i przełączyć `SW` na PLL.
+4. włączyć tryb **over-drive** (`ODEN` i `ODSWEN`), bez którego rdzeń nie przekroczy 180 MHz,
+5. ustawić **7 cykli oczekiwania Flasha**, **zanim** zegar wzrośnie,
+6. ustawić dzielniki szyn i przełączyć zegar systemowy na PLL.
 
-Potem włączamy cache instrukcji i danych rdzenia M7. Przy DMA (etap 5) D-cache będzie wymagać uwagi.
+> [!WARNING]
+> **Pułapka:** odwrotna kolejność kroków 5 i 6 kończy się odczytem śmieci z Flasha, bo pamięć nie nadąża za szybszym procesorem. Program „wisi” albo trafia w HardFault w losowym miejscu.
 
-### SysTick i tick systemowy
+Na koniec włączamy cache instrukcji i danych rdzenia M7. Bez nich kod z Flasha przy 216 MHz działa kilka razy wolniej. Cache danych daje się we znaki przy ekranie i DMA, o czym w [03a](03a-konsola-lcd.md).
 
-`port_init()` ustawia SysTick na `OS_TICK_HZ` = 1000 Hz i nadaje PendSV oraz SysTick najniższy priorytet. PendSV nie jest jeszcze używany, ale priorytet jest od razu poprawny. `SysTick_Handler` (port) woła `os_tick_isr()` (jądro), czyli zwykłe `tick_count++`.
+> [!IMPORTANT]
+> **W naszym kodzie:** rejestry piszemy nazwami z CMSIS, np. `RCC->CR |= RCC_CR_HSEON;`. `RCC` to struktura pod stałym adresem w pamięci, `CR` jej pole (rejestr sterujący), a `RCC_CR_HSEON` maska bitu „włącz HSE”. Nie używamy biblioteki HAL od ST: wszystko widać wprost.
 
-### `printf` przez UART
+## 8. SysTick: tick systemowy
 
-newlib-nano kończy `printf` na funkcji `_write()` w `bsp/common/syscalls.c`. Ta zamienia `\n` na `\r\n` i wysyła znaki przez `bsp_console_putc()`. Na F746 trafiają one do USART1 (PA9/PB7), skąd przez ST-Link do `/dev/ttyACM0`. Prędkość to 115200 8N1, `BRR = 108 MHz / 115200 ≈ 938`.
+`port_init()` ustawia SysTick, licznik w rdzeniu, tak, żeby co 1 ms (`OS_TICK_HZ` = 1000) zgłaszał przerwanie. `SysTick_Handler` (w porcie) woła `os_tick_isr()` (w jądrze), które zwiększa licznik ticków. To serce odmierzania czasu w RTOS-ie.
 
-`printf` z newlib-nano nie formatuje `float`. Jeśli kiedyś będzie potrzebny, dodaj `-u _printf_float` do opcji linkera (kosztuje to ok. 10 KB).
+Od razu ustawiamy też najniższy priorytet przerwań SysTick i PendSV. Dlaczego to ważne, wyjaśnia [03](03-przelaczanie-kontekstu.md).
 
-## 6. Program etapu 1
+## 9. `printf` przez UART
 
-> Ten rozdział opisuje `app/main.c` z etapu 1 (commit `14cd200`, `git show 14cd200:app/main.c`). Obecny `main.c` to już etap 2, opisany w [03](03-przelaczanie-kontekstu.md).
+```
+printf("x=%d\n", x)  →  newlib formatuje tekst  →  _write()  →  bsp_console_putc()  →  USART1  →  ST-LINK  →  /dev/ttyACM0
+```
 
-`app/main.c` to scheduler kooperacyjny z kroku 3 dokumentu 01:
+- newlib-nano kończy `printf` na funkcji `_write()` w `bsp/common/syscalls.c`. To my ją piszemy: decydujemy, gdzie trafia tekst.
+- `_write()` zamienia `\n` na `\r\n`, bo terminale oczekują pary znaków „powrót karetki + nowa linia”, i wysyła znaki do UART-u.
+- Na F746 to USART1 (piny PA9/PB7) podłączony do ST-LINK-a, który udaje przed komputerem port szeregowy `/dev/ttyACM0`.
+- Prędkość: 115200 bitów na sekundę, format 8N1. Dzielnik: `BRR = 108 MHz / 115200 ≈ 938`.
 
-| Czynność | Okres | Co robi |
+> [!NOTE]
+> **Dla dociekliwych:** `printf` z newlib-nano nie formatuje `float`. Jeśli kiedyś będzie potrzebny, dodaj `-u _printf_float` do opcji linkera (kosztuje ok. 10 KB). Od etapu 5 tekst nie idzie już znak po znaku, tylko przez DMA ([06](06-sterowniki.md)).
+
+## 10. Program etapu 1
+
+> To opis pierwszego `app/main.c` (commit `14cd200`, `git show 14cd200:app/main.c`). Obecny `main.c` to już etap 5.
+
+Scheduler kooperacyjny z kroku 3 rozdziału 01:
+
+| Czynność | Co ile | Co robi |
 |---|---|---|
-| `led_job` | 500 ms | przełącza LD1, czyli dioda miga z częstotliwością 1 Hz |
+| `led_job` | 500 ms | przełącza diodę LD1, czyli miga z częstotliwością 1 Hz |
 | `heartbeat_job` | 1000 ms | wypisuje numer ticka |
 | `echo_job` | 1 ms | odsyła opis odebranego znaku |
 
-Między obiegami pętla wykonuje `WFI`, czyli procesor śpi do następnego ticka.
-
-Oczekiwane wyjście w QEMU:
+Wynik na płytce:
 
 ```
 === rtos — etap 1: bare-metal start ===
-plytka: QEMU mps2-an500 (Cortex-M7), rdzen: 25 MHz, tick: 1000 Hz
-[LD1 *]
-[LD1 .]
+plytka: STM32F746G-DISCO, rdzen: 216 MHz, tick: 1000 Hz
 tick 1000, heartbeat 1
-[LD1 *]
-[LD1 .]
 tick 2000, heartbeat 2
 ```
 
-Na płytce zamiast `[LD1 …]` miga zielona dioda, a w nagłówku pojawia się `216 MHz`.
+> [!WARNING]
+> **Ciekawostka z testu:** wysłane z komputera „Hi” dotarło jako samo „H”. `echo_job` sprawdza UART raz na 1 ms, a przy 115200 kolejny bajt przychodzi po 87 µs. Rejestr odbiorczy mieści jeden bajt, więc drugi nadpisuje pierwszy (overrun). Naprawiamy to w [05](05-synchronizacja.md): przerwanie i kolejka.
 
-## 7. Gdy coś pójdzie nie tak: HardFault
+## 11. Gdy coś pójdzie nie tak: HardFault
 
-`port/cortex-m7/fault.c` przechwytuje HardFault i zapisuje do zmiennej `port_fault`:
+**HardFault** to „błąd krytyczny”: procesor trafił na coś, czego nie może wykonać, np. skok pod zły adres. `port/cortex-m7/fault.c` przechwytuje go i zapisuje do zmiennej `port_fault`:
 
-- `pc`: instrukcja, która spowodowała błąd. W CLion otwórz disassembly albo sprawdź `arm-none-eabi-addr2line -e rtos.elf 0x...`,
-- `lr`: skąd ta funkcja była wołana,
-- `cfsr`: przyczyna. Najczęstsze bity to `UNDEFINSTR` (skok pod zły adres lub bez bitu Thumb), `INVSTATE` (bit Thumb w xPSR = 0, typowy błąd przy ręcznym budowaniu stosu zadania), `PRECISERR` z `bfar` (dostęp pod zły adres) i `STKERR`/`UNSTKERR` (zepsuty stos przy wejściu lub wyjściu z wyjątku),
-- `msp_used`: 1 oznacza, że błąd wystąpił w przerwaniu lub jądrze, 0 — w zadaniu (PSP).
+| Pole | Co mówi |
+|---|---|
+| `pc` | adres instrukcji, która spowodowała błąd. Sprawdź `arm-none-eabi-addr2line -e rtos.elf 0x...` |
+| `lr` | skąd ta funkcja była wołana |
+| `cfsr` | przyczyna. Najczęstsze bity: `UNDEFINSTR` (skok pod zły adres), `INVSTATE` (bit Thumb = 0, typowy błąd przy ręcznym budowaniu stosu zadania), `PRECISERR` z `bfar` (dostęp pod zły adres), `STKERR`/`UNSTKERR` (zepsuty stos) |
+| `msp_used` | 1 = błąd w przerwaniu lub jądrze, 0 = w zadaniu |
 
-Gdy debugger jest podłączony, handler sam zatrzymuje się na `bkpt`.
+Gdy debugger jest podłączony, handler sam zatrzymuje się na instrukcji `bkpt`.
 
-## 8. Lista kontrolna na dzień, w którym przyjdzie płytka
+## 12. Pierwsze podłączenie płytki
 
-1. Podłącz płytkę złączem **CN14 (ST-LINK, micro-USB)**. Powinien zaświecić się LD7 (zasilanie).
-2. `st-info --probe` powinno pokazać układ `F7xx` i 1024 KB flash.
-3. `ls /dev/ttyACM*` powinno pokazać `/dev/ttyACM0`. Jeśli wystąpi „permission denied”, wyloguj się i zaloguj (grupa `dialout`).
-4. `cmake --build --preset f746-debug -t flash` powinno zakończyć się komunikatem `** Verified OK **`.
-5. `tools/serial.sh` powinno pokazać banner z `216 MHz` i heartbeat co sekundę. Heartbeat co ~1,35 s oznacza zły zegar: kod liczy na 216 MHz, a rdzeń działa wolniej.
-6. LD1 (zielona, obok przycisku) powinna migać z częstotliwością 1 Hz.
-7. W CLion konfiguracja **F746: debug** z breakpointem w `main()` powinna się na nim zatrzymać.
+1. Podłącz płytkę złączem **CN14 (ST-LINK, micro-USB)**. Powinna zaświecić się dioda LD7 (zasilanie).
+2. `st-info --probe` powinno pokazać układ F7 i 1024 KB Flasha.
+3. `ls /dev/ttyACM*` powinno pokazać `/dev/ttyACM0`. Przy „permission denied” wyloguj się i zaloguj (grupa `dialout`).
+4. `cmake --build --preset f746-debug -t flash` powinno zakończyć się `** Verified OK **`.
+5. `tools/serial.sh` powinno pokazać banner. Heartbeat co ~1,35 s zamiast co sekundę oznacza zły zegar.
 
-Gdy pierwsze wgranie się nie uda: OpenOCD zgłasza `unable to connect` albo `target voltage`. Wtedy wykonaj `openocd -f bsp/stm32f746g-disco/openocd.cfg -c "init; reset halt; flash erase_sector 0 0 last; exit"` i spróbuj ponownie. W najgorszym razie przytrzymaj RESET (czarny przycisk) i puść go w chwili, gdy OpenOCD próbuje się połączyć.
+> [!TIP]
+> **Zanim nadpiszesz fabryczne demo:** płytka przychodzi z ładnym demo od ST. Można je zrzucić przez ST-LINK (Flash i zewnętrzną pamięć QSPI) i później przywrócić. Zrobiliśmy to na początku projektu, kopia leży poza repozytorium.
 
-## 9. QEMU a prawdziwa płytka
+Gdy pierwsze wgranie się nie uda (OpenOCD zgłasza `unable to connect`): `openocd -f bsp/stm32f746g-disco/openocd.cfg -c "init; reset halt; flash erase_sector 0 0 last; exit"` i jeszcze raz. W najgorszym razie przytrzymaj RESET (czarny przycisk) i puść go w chwili, gdy OpenOCD próbuje się połączyć.
+
+## 13. QEMU a prawdziwa płytka
 
 | | QEMU mps2-an500 | STM32F746G-DISCO |
 |---|---|---|
 | Rdzeń | Cortex-M7 z FPU | Cortex-M7 r0p1, FPv5-SP |
-| Zegar | 25 MHz (umowny, bez dokładnych czasów) | 216 MHz |
-| Cache | brak | I-cache i D-cache 4 KB + 4 KB |
-| Konsola | CMSDK UART0 → terminal | USART1 → ST-Link → `/dev/ttyACM0` |
-| Dioda | komunikat `[LD1 *]` w konsoli | LD1 na PI1 |
-| Przydatne do | startupu, przełączania kontekstu, schedulera, synchronizacji (etapy 2–4) | wszystkiego, w tym pomiarów czasu i sterowników (etap 5+) |
+| Zegar | 25 MHz (umowny, czas nie jest dokładny) | 216 MHz |
+| Cache | brak | instrukcji i danych, po 4 KB |
+| Konsola | UART → terminal | USART1 → ST-LINK → `/dev/ttyACM0` |
+| Dioda | komunikat `[LD1 *]` | LD1 na pinie PI1 |
+| Ekran, DMA, dotyk | brak | są |
+| Dobre do | logiki jądra: przełączanie, scheduler, synchronizacja | wszystkiego, w tym pomiarów czasu i sterowników |
 
-QEMU dobrze sprawdza logikę jądra: PendSV, SVC, stosy, priorytety NVIC. Nie nadaje się do pomiarów czasu ani do sterowników peryferiów STM32.
+---
+
+## Sprawdź sam
+
+1. Otwórz `build/f746-debug/app/rtos.map` i znajdź, pod jakim adresem leży `main` i ile bajtów zajmuje.
+2. Zmień w `clock_init()` mnożnik `N` z 432 na 336 (168 MHz). Co się stanie z heartbeatem? Dlaczego UART dalej działa? Podpowiedź: `apb2_clock_hz`.
+3. Zakomentuj zerowanie `.bss` w `Reset_Handler`. Czy program działa? (Czasem tak, czasem nie, zależnie od tego, co było w RAM-ie.)
+
+## Słowniczek
+
+- **toolchain / cross-compiler**: kompilator i narzędzia budujące program dla innego procesora niż ten, na którym działają.
+- **ST-LINK**: programator i debugger wbudowany w płytkę; udaje też port szeregowy.
+- **tablica wektorów**: lista adresów obsługi przerwań na początku Flasha.
+- **linker script**: instrukcja dla linkera: jakie są pamięci i co gdzie trafia.
+- **`.data` / `.bss`**: zmienne z wartością początkową / zerowane.
+- **PLL**: układ mnożący częstotliwość zegara.
+- **SysTick**: zegar w rdzeniu; u nas daje przerwanie co 1 ms.
+- **HardFault**: błąd krytyczny procesora.
+
+Pełny słowniczek: [docs/README.md](README.md#słowniczek).
+
+---
+
+[← 01 — Od pętli do RTOS-a](01-od-petli-do-rtosa.md) · [Spis treści](README.md) · [03 — Przełączanie kontekstu →](03-przelaczanie-kontekstu.md)

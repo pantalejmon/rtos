@@ -31,6 +31,8 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 
 ## Dokumentacja
 
+Dokumentacja to kurs dla początkujących, ze schematami: **[docs/README.md](docs/README.md)** (spis, mapa kursu, słowniczek).
+
 1. [01 — Od pętli `while(1)` do RTOS-a](docs/01-od-petli-do-rtosa.md): koncepcja, przełączanie kontekstu na Cortex-M7, plan projektu
 2. [02 — Środowisko i pierwszy start](docs/02-srodowisko-i-pierwszy-start.md): narzędzia, CLion, startup, linker script, zegar 216 MHz
 3. [03 — Przełączanie kontekstu](docs/03-przelaczanie-kontekstu.md): TCB, stos nowego zadania, SVC, PendSV, round-robin

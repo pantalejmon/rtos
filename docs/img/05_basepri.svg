@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0" y="0" width="900" height="560" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Dwie strefy priorytetów przerwań (BASEPRI = 0x50)</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">STM32F746: 16 poziomów, mniejsza liczba = pilniejsze przerwanie</text>
+<rect x="230" y="100" width="80" height="24" rx="3" fill="#ffd6d6" stroke="#cf222e" stroke-width="1"/>
+<text x="270" y="118" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">0</text>
+<rect x="230" y="126" width="80" height="24" rx="3" fill="#ffd6d6" stroke="#cf222e" stroke-width="1"/>
+<text x="270" y="144" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">1</text>
+<rect x="230" y="152" width="80" height="24" rx="3" fill="#ffd6d6" stroke="#cf222e" stroke-width="1"/>
+<text x="270" y="170" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">2</text>
+<rect x="230" y="178" width="80" height="24" rx="3" fill="#ffd6d6" stroke="#cf222e" stroke-width="1"/>
+<text x="270" y="196" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">3</text>
+<rect x="230" y="204" width="80" height="24" rx="3" fill="#ffd6d6" stroke="#cf222e" stroke-width="1"/>
+<text x="270" y="222" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">4</text>
+<rect x="230" y="230" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="248" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">5</text>
+<rect x="230" y="256" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="274" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">6</text>
+<rect x="230" y="282" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="300" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">7</text>
+<rect x="230" y="308" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="326" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">8</text>
+<rect x="230" y="334" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="352" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">9</text>
+<rect x="230" y="360" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="378" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">10</text>
+<rect x="230" y="386" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="404" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">11</text>
+<rect x="230" y="412" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="430" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">12</text>
+<rect x="230" y="438" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="456" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">13</text>
+<rect x="230" y="464" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="482" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">14</text>
+<rect x="230" y="490" width="80" height="24" rx="3" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1"/>
+<text x="270" y="508" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">15</text>
+<line x1="210" y1="229" x2="830" y2="229" stroke="#1f2328" stroke-width="2.5" stroke-dasharray="8 4"/>
+<text x="325" y="222" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#1f2328">granica: PORT_MAX_SYSCALL_PRIO = 5</text>
+<text x="330" y="130" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#cf222e">poza RTOS-em:</text>
+<text x="330" y="149" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#cf222e">• sekcja krytyczna jądra ich NIE blokuje</text>
+<text x="330" y="168" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#cf222e">• NIE WOLNO wołać żadnej funkcji os_*</text>
+<text x="330" y="275" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1a7f37">z RTOS-em:</text>
+<text x="330" y="294" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1a7f37">• w sekcji krytycznej czekają</text>
+<text x="330" y="313" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1a7f37">• wolno: os_sem_give, os_queue_send_isr</text>
+<line x1="220" y1="242" x2="228" y2="242" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="216" y="246" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1f2328">UART (odbiór), DMA, DMA2D, I2C</text>
+<line x1="220" y1="268" x2="228" y2="268" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="216" y="272" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1f2328">przycisk</text>
+<line x1="220" y1="502" x2="228" y2="502" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="216" y="506" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#1f2328">SysTick, PendSV</text>
+<text x="270" y="90" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">priorytet</text>
+<text x="40" y="540" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#cf222e">Pułapka: po resecie każde przerwanie ma priorytet 0 — trzeba go jawnie ustawić!</text>
+</svg>

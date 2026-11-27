@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="690" viewBox="0 0 940 690">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e9b4f"/></marker></defs>
+<rect x="0" y="0" width="940" height="690" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Stos nowego zadania: ramka „jakby było przerwane”</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">adresy rosną w górę; stos rośnie w dół</text>
+<text x="345" y="102" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">stack_top (koniec tablicy)</text>
+<rect x="250" y="110" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="128" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">xPSR = 0x0100 0000</text>
+<line x1="446" y1="123" x2="466" y2="123" stroke="#57606a" stroke-width="1"/>
+<text x="470" y="127" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">bit Thumb — bez niego HardFault</text>
+<rect x="250" y="136" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="154" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">PC = adres funkcji</text>
+<line x1="446" y1="149" x2="466" y2="149" stroke="#57606a" stroke-width="1"/>
+<text x="470" y="153" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">tu zadanie zacznie działać</text>
+<rect x="250" y="162" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="180" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">LR = task_exit</text>
+<line x1="446" y1="175" x2="466" y2="175" stroke="#57606a" stroke-width="1"/>
+<text x="470" y="179" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">tu skoczy po return</text>
+<rect x="250" y="188" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="206" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R12</text>
+<rect x="250" y="214" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="232" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R3</text>
+<rect x="250" y="240" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="258" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R2</text>
+<rect x="250" y="266" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="284" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R1</text>
+<rect x="250" y="292" width="190" height="26" rx="3" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1"/>
+<text x="345" y="310" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R0 = argument</text>
+<line x1="446" y1="305" x2="466" y2="305" stroke="#57606a" stroke-width="1"/>
+<text x="470" y="309" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">pierwszy argument funkcji</text>
+<rect x="250" y="318" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="336" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">EXC_RETURN</text>
+<line x1="446" y1="331" x2="466" y2="331" stroke="#57606a" stroke-width="1"/>
+<text x="470" y="335" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">0xFFFFFFFD: wątek, PSP, bez FPU</text>
+<rect x="250" y="344" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="362" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R11</text>
+<rect x="250" y="370" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="388" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R10</text>
+<rect x="250" y="396" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="414" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R9</text>
+<rect x="250" y="422" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="440" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R8</text>
+<rect x="250" y="448" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="466" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R7</text>
+<rect x="250" y="474" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="492" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R6</text>
+<rect x="250" y="500" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="518" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R5</text>
+<rect x="250" y="526" width="190" height="26" rx="3" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1"/>
+<text x="345" y="544" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">R4</text>
+<rect x="250" y="552" width="190" height="70" rx="3" fill="#fafafa" stroke="#d0d7de" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="345" y="582" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">wolne miejsce</text>
+<text x="345" y="600" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">0xA5A5A5A5…</text>
+<text x="345" y="640" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">stack_base (początek tablicy)</text>
+<path d="M 244 110 q -14 0 -14 14 v 76 q 0 14 -14 14 q 14 0 14 14 v 76 q 0 14 14 14" fill="none" stroke="#db7f1a" stroke-width="2"/>
+<text x="30" y="204" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#db7f1a">8 słów</text>
+<text x="30" y="221.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#db7f1a">odkłada i zdejmuje</text>
+<text x="30" y="239.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#db7f1a">SPRZĘT</text>
+<path d="M 244 318 q -14 0 -14 14 v 89 q 0 14 -14 14 q 14 0 14 14 v 89 q 0 14 14 14" fill="none" stroke="#2e9b4f" stroke-width="2"/>
+<text x="30" y="422" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#2e9b4f">9 słów</text>
+<text x="30" y="439.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#2e9b4f">odkłada i zdejmuje</text>
+<text x="30" y="457.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#2e9b4f">NASZ PendSV</text>
+<rect x="720" y="519" width="170" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="805" y="544" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">tcb-&gt;sp</text>
+<line x1="718" y1="539" x2="444" y2="539" stroke="#2e9b4f" stroke-width="2" marker-end="url(#m0)"/>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="420" viewBox="0 0 980 420">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0" y="0" width="980" height="420" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Trzy narzędzia synchronizacji</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">każde do czegoś innego</text>
+<rect x="20" y="90" width="300" height="310" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="170" y="118" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">Semafor</text>
+<text x="170" y="138" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a" font-style="italic">jak licznik żetonów</text>
+<circle cx="110" cy="185" r="15" fill="#ffd33d" stroke="#9a6700" stroke-width="1.5"/>
+<circle cx="150" cy="185" r="15" fill="#ffd33d" stroke="#9a6700" stroke-width="1.5"/>
+<circle cx="190" cy="185" r="15" fill="#ffd33d" stroke="#9a6700" stroke-width="1.5"/>
+<text x="170" y="225" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">count = 3</text>
+<text x="40" y="258" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">give: dołóż żeton (+1)</text>
+<text x="40" y="275" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">  — wolno z przerwania</text>
+<text x="40" y="292" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">take: weź żeton (−1)</text>
+<text x="40" y="309" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">  — brak żetonu? czekaj</text>
+<text x="40" y="326" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328"></text>
+<text x="40" y="343" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">„coś się wydarzyło”: przycisk,</text>
+<text x="40" y="360" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">DMA skończyło</text>
+<rect x="340" y="90" width="300" height="310" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="490" y="118" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">Mutex</text>
+<text x="490" y="138" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a" font-style="italic">jak klucz do łazienki</text>
+<rect x="455" y="165" width="70" height="40" rx="8" fill="#fff" stroke="#3b78d8" stroke-width="1.5"/>
+<circle cx="475" cy="185" r="9" fill="#fff" stroke="#3b78d8" stroke-width="2"/>
+<line x1="484" y1="185" x2="515" y2="185" stroke="#3b78d8" stroke-width="3"/>
+<text x="490" y="225" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">owner = niski</text>
+<text x="360" y="258" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">lock: weź klucz — zajęty? czekaj</text>
+<text x="360" y="275" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">unlock: oddaj — tylko właściciel</text>
+<text x="360" y="292" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">jeden użytkownik naraz</text>
+<text x="360" y="309" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328"></text>
+<text x="360" y="326" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">wyłączny dostęp do zasobu:</text>
+<text x="360" y="343" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">UART, ekran, wspólne dane</text>
+<text x="360" y="360" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">+ dziedziczenie priorytetu</text>
+<rect x="660" y="90" width="300" height="310" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="810" y="118" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="17" text-anchor="middle" font-weight="bold" fill="#1f2328">Kolejka</text>
+<text x="810" y="138" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a" font-style="italic">jak taśma w sklepie</text>
+<rect x="700" y="170" width="44" height="34" rx="4" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="722" y="192" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">'a'</text>
+<rect x="750" y="170" width="44" height="34" rx="4" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="772" y="192" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">'b'</text>
+<rect x="800" y="170" width="44" height="34" rx="4" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="822" y="192" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">'c'</text>
+<rect x="850" y="170" width="44" height="34" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<line x1="680" y1="187" x2="698" y2="187" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="900" y1="187" x2="925" y2="187" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="810" y="225" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">count = 3 / 4</text>
+<text x="680" y="258" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">send: włóż kopię — pełna? czekaj</text>
+<text x="680" y="275" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">receive: wyjmij — pusta? czekaj</text>
+<text x="680" y="292" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">kolejność zachowana (FIFO)</text>
+<text x="680" y="309" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328"></text>
+<text x="680" y="326" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">przekazanie danych:</text>
+<text x="680" y="343" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">bajty z UART → zadanie</text>
+</svg>
