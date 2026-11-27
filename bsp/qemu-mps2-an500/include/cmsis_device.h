@@ -64,6 +64,8 @@ typedef struct {
 #define CMSDK_UART_STATE_RXFULL  (1u << 1)
 #define CMSDK_UART_CTRL_TXEN     (1u << 0)
 #define CMSDK_UART_CTRL_RXEN     (1u << 1)
+#define CMSDK_UART_CTRL_RXINTEN  (1u << 3)
+#define CMSDK_UART_INT_RX        (1u << 1)   /* INTSTATUS: przerwanie RX (zapis 1 kasuje) */
 
 #define CMSDK_UART0 ((CMSDK_UART_TypeDef *)0x40004000UL)
 

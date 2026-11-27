@@ -36,7 +36,8 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 3. [03 — Przełączanie kontekstu](docs/03-przelaczanie-kontekstu.md): TCB, stos nowego zadania, SVC, PendSV, round-robin
    - [03a — Konsola na ekranie](docs/03a-konsola-lcd.md): LTDC, format L8, DTCM a SRAM, D-cache, `printf` na LCD
 4. [04 — Scheduler z priorytetami i czasem](docs/04-scheduler-priorytetowy.md): bitmapa + CLZ, `os_delay`, idle, pomiar CPU, podgląd zadań na ekranie
-5. 05 — Synchronizacja *(następny)*
+5. [05 — Synchronizacja](docs/05-synchronizacja.md): BASEPRI, semafory, mutexy z dziedziczeniem priorytetu, kolejki, UART na przerwaniach
+6. 06 — Sterowniki pod RTOS-em *(następny)*
 
 ## Stan
 
@@ -45,7 +46,8 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 - [x] Etap 2: przełączanie kontekstu, round-robin z wywłaszczaniem
 - [x] Konsola na ekranie LCD (dygresja)
 - [x] Etap 3: scheduler priorytetowy, `os_delay`, zadanie idle
-- [ ] Etap 4: semafory, mutexy, kolejki, BASEPRI
+- [x] Etap 4: semafory, mutexy, kolejki, BASEPRI
+- [ ] Etap 5: sterowniki pod RTOS-em (UART z DMA, SDRAM, DMA2D, dotyk)
 
 ## Licencje
 

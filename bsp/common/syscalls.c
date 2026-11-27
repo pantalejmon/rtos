@@ -5,9 +5,9 @@
  * zaślepki, żeby linker nie dokładał stubów z nosys (które generują
  * ostrzeżenia „is not implemented and will always fail”).
  *
- * Uwaga (od etapu 2): newlib nie jest wielowątkowy. Teraz, gdy są
- * zadania, printf/malloc z kilku zadań naraz trzeba będzie chronić mutexem
- * (albo zaimplementować __malloc_lock/__malloc_unlock).
+ * Uwaga (od etapu 2): newlib nie jest wielowątkowy. printf/malloc z kilku
+ * zadań naraz trzeba chronić mutexem — w demie etapu 4 robi to con_mutex
+ * w app/main.c (docs/05). malloc w zadaniach nie używamy wcale.
  */
 #include <errno.h>
 #include <stdint.h>

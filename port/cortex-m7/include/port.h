@@ -7,34 +7,60 @@
 #ifndef PORT_H
 #define PORT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "cmsis_device.h"
+#include "port_config.h"
+
+/* PORT_MAX_SYSCALL_BASEPRI jako numer dla NVIC_SetPriority(): przerwanie, które
+ * woła API RTOS-a, musi mieć priorytet liczbowo >= PORT_MAX_SYSCALL_PRIO. */
+#define PORT_MAX_SYSCALL_PRIO  (PORT_MAX_SYSCALL_BASEPRI >> (8u - __NVIC_PRIO_BITS))
 
 /* Uruchamia SysTick z częstotliwością tick_hz i ustawia priorytety
  * wyjątków systemowych (PendSV i SysTick najniższe). */
 void port_init(uint32_t core_clock_hz, uint32_t tick_hz);
 
 /*
- * Sekcja krytyczna.
- * Na razie przez PRIMASK (wyłącza wszystkie przerwania). W etapie 4 przejdziemy
- * na BASEPRI, żeby przerwania o wysokim priorytecie, które nie wołają API RTOS-a,
- * działały nawet w sekcji krytycznej.
+ * Sekcja krytyczna przez BASEPRI (docs/05, rozdz. 2).
+ *
+ * Maskuje tylko przerwania, które mogą wołać API RTOS-a (priorytet >= granicy),
+ * oraz SysTick i PendSV. Pilniejsze przerwania (np. szybki sterownik silnika)
+ * działają dalej — byle nie dotykały struktur jądra.
  *
  *   uint32_t s = port_enter_critical();
  *   ... kilka instrukcji ...
- *   port_exit_critical(s);
+ *   port_exit_critical(s);      // przywraca poprzednią wartość → sekcje mogą się zagnieżdżać
+ *
+ * Wolno wołać z zadania i z przerwania (o priorytecie >= granicy).
  */
 static inline uint32_t port_enter_critical(void)
 {
-    uint32_t primask = __get_PRIMASK();
-    __disable_irq();
-    return primask;
+    uint32_t old = __get_BASEPRI();
+    /* cpsid/cpsie wokół zapisu BASEPRI: errata 837070 rdzenia Cortex-M7 r0p1
+     * (nasz F746) — podniesienie BASEPRI mogłoby zadziałać o instrukcję za późno. */
+    __asm volatile(
+        "cpsid i            \n"
+        "msr   basepri, %0  \n"
+        "dsb                \n"
+        "isb                \n"
+        "cpsie i            \n"
+        :
+        : "r"(PORT_MAX_SYSCALL_BASEPRI)
+        : "memory"
+    );
+    return old;
 }
 
-static inline void port_exit_critical(uint32_t primask)
+static inline void port_exit_critical(uint32_t old)
 {
-    __set_PRIMASK(primask);
+    __set_BASEPRI(old);
+}
+
+/* true = kod wykonuje się w przerwaniu (IPSR = numer wyjątku), false = w zadaniu. */
+static inline bool port_in_isr(void)
+{
+    return __get_IPSR() != 0u;
 }
 
 /* Numer najstarszego ustawionego bitu (x != 0). Cortex-M3 i nowsze mają

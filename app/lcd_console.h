@@ -20,4 +20,8 @@ void lcd_console_write(const char *buf, size_t len);
 void lcd_console_home(void);
 void lcd_console_clear_below(void);
 
+/* true (domyślnie): printf pisze też na ekran. false: ekran tylko przez
+ * lcd_console_write() — np. gdy ekran to pulpit, a UART to konsola (docs/05). */
+void lcd_console_mirror(bool on);
+
 #endif /* LCD_CONSOLE_H */

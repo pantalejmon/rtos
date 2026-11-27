@@ -16,4 +16,7 @@
 #define OS_MAX_PRIORITIES     32u     /* bitmapa gotowych zadań mieści się w jednym słowie → CLZ */
 #define OS_IDLE_STACK_WORDS   128u    /* 512 B: idle to tylko pętla z WFI + ramka przełączenia */
 
+/* Etap 4 */
+#define OS_MUTEX_PRIO_INHERITANCE  1   /* 0 = bez dziedziczenia priorytetu: zobacz inwersję w demie (docs/05) */
+
 #endif /* OS_CONFIG_H */

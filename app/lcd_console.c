@@ -25,6 +25,7 @@
 
 static bsp_display_t disp;
 static bool     ready;
+static bool     mirror = true;  /* czy printf trafia też na ekran */
 static uint16_t cols, rows;     /* rozmiar w znakach */
 static uint16_t cx, cy;         /* kursor: kolumna, wiersz */
 
@@ -194,5 +195,11 @@ void lcd_console_clear_below(void)
 /* Podpięcie pod printf: zastępuje słabą funkcję z bsp/common/syscalls.c. */
 void console_mirror_write(const char *buf, int len)
 {
-    lcd_console_write(buf, (size_t)len);
+    if (mirror)
+        lcd_console_write(buf, (size_t)len);
+}
+
+void lcd_console_mirror(bool on)
+{
+    mirror = on;
 }

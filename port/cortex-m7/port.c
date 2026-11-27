@@ -8,10 +8,7 @@
 #include "port.h"
 #include "os.h"
 
-/* Wartość BASEPRI maskująca najniższy priorytet (czyli SysTick i PendSV).
- * W rejestrze priorytet zajmuje górne bity bajtu, stąd przesunięcie. */
 #define PORT_LOWEST_PRIO   ((1u << __NVIC_PRIO_BITS) - 1u)
-#define PORT_BASEPRI_LOWEST (PORT_LOWEST_PRIO << (8u - __NVIC_PRIO_BITS))
 
 void port_init(uint32_t core_clock_hz, uint32_t tick_hz)
 {
@@ -88,16 +85,17 @@ uint32_t *port_stack_init(uint32_t *stack_top, void (*fn)(void *), void *arg,
 }
 
 /*
- * Start pierwszego zadania (docs/03, rozdz. 4). Kolejno:
+ * Start pierwszego zadania (docs/03, rozdz. 4). Wołać w sekcji krytycznej. Kolejno:
  *
  * 1. MSP wraca na szczyt stosu głównego (słowo 0 tablicy wektorów). Ramki
  *    main() i os_start() już się nie przydadzą, a przerwania dostaną cały stos.
  * 2. CONTROL = 0: tryb uprzywilejowany, SP = MSP, FPCA = 0 (żaden kontekst
  *    FPU nie jest aktywny, więc svc nie odłoży niepotrzebnie rejestrów FPU).
- * 3. BASEPRI maskuje najniższy priorytet. Dzięki temu po cpsie SysTick nie
- *    wejdzie przed svc i nie zgłosi PendSV, zanim PSP wskazuje na prawdziwe
- *    zadanie. SVC ma priorytet 0, więc BASEPRI go nie blokuje; odmaskuje
- *    wszystko z powrotem SVC_Handler.
+ * 3. BASEPRI na granicy API RTOS-a (port_config.h): maskuje SysTick, PendSV
+ *    i przerwania wołające jądro. Dzięki temu po cpsie SysTick nie wejdzie
+ *    przed svc i nie zgłosi PendSV, zanim PSP wskazuje na prawdziwe zadanie.
+ *    SVC ma priorytet 0, więc BASEPRI go nie blokuje; odmaskuje wszystko
+ *    z powrotem SVC_Handler.
  *    (Kolejność „cpsid i → zapis BASEPRI → cpsie i” omija też erratę 837070
  *    rdzenia Cortex-M7 r0p1, który jest w naszym STM32F746.)
  * 4. svc 0 → SVC_Handler w context_switch.S zdejmuje ramkę pierwszego zadania.
@@ -118,7 +116,7 @@ void port_start_first_task(void)
         "isb                    \n"
         "svc   #0               \n"
         :
-        : "r"(initial_msp), "r"(PORT_BASEPRI_LOWEST)
+        : "r"(initial_msp), "r"(PORT_MAX_SYSCALL_BASEPRI)
         : "r0", "memory"
     );
 

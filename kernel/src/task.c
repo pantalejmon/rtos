@@ -1,5 +1,6 @@
 /*
- * task.c — zadania i scheduler priorytetowy (etap 3, docs/04).
+ * task.c — zadania i scheduler priorytetowy (etap 3, docs/04),
+ * czekanie na obiekty z limitem czasu (etap 4, docs/05).
  *
  * Zasada: zawsze działa gotowe zadanie o najwyższym priorytecie. Zadania
  * o równym priorytecie dzielą się procesorem po kwancie (round-robin z etapu 2).
@@ -7,29 +8,21 @@
  * Struktury:
  *
  *   ready_bitmap   bit p = 1  ⇔  jest gotowe zadanie o priorytecie p
- *   ready[p]       kolejka FIFO gotowych zadań o priorytecie p (head → … → tail)
- *   sleep_head     śpiące zadania posortowane po wake_tick (najwcześniejsze pierwsze)
+ *   ready[p]       kolejka FIFO gotowych zadań o priorytecie p (head → … → tail), pole next
+ *   sleep_head     śpiące zadania posortowane po wake_tick, pole sleep_next
+ *   os_waitq_t     zadania czekające na obiekt (semafor, mutex, kolejka), pole next,
+ *                  posortowane po priorytecie — w sync.c
  *
- *   ready_bitmap = 0b…0000_1011
- *                         │ ││
- *   ready[3]: top ────────┘ ││
- *   ready[1]: obciazenie ───┘│
- *   ready[0]: idle ──────────┘     (idle jest zawsze gotowe → bitmapa nigdy nie jest 0)
- *
- *   sleep_head → led (wake 1500) → obciazenie (wake 1700) → NULL
+ * Zadanie czekające z limitem czasu jest naraz w kolejce obiektu (next)
+ * i na liście śpiących (sleep_next). Budzi je to, co nastąpi pierwsze:
+ * obiekt (wynik OS_OK) albo SysTick (wynik OS_TIMEOUT).
  *
  * Niezmiennik: działające zadanie jest GŁOWĄ swojej kolejki ready[prio].
- * Dzięki temu wyjęcie go (os_delay, koniec zadania) i przesunięcie na koniec
+ * Dzięki temu wyjęcie go (czekanie, koniec zadania) i przesunięcie na koniec
  * (kwant, os_yield) to operacje O(1) na głowie listy.
  *
- * Kto woła co:
- *   SysTick_Handler → os_tick_isr() → os_sched_tick()   — budzi śpiących, odlicza kwant
- *   os_delay / os_yield / koniec zadania → port_request_context_switch() → PendSV
- *   PendSV_Handler (context_switch.S) → os_pick_next()  — CLZ na bitmapie, głowa kolejki
- *
- * Wszystkie te struktury zmieniają: zadania (w sekcji krytycznej), SysTick
- * i PendSV. SysTick i PendSV mają ten sam, najniższy priorytet, więc nie
- * przerywają się nawzajem.
+ * Wszystkie te struktury zmieniają: zadania i przerwania (w sekcji krytycznej
+ * port_enter_critical) oraz PendSV (też przy podniesionym BASEPRI).
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -72,6 +65,16 @@ static void ready_push_tail(tcb_t *t)
     ready_bitmap |= 1u << t->prio;
 }
 
+static void ready_push_head(tcb_t *t)
+{
+    task_queue_t *q = &ready[t->prio];
+    t->next = q->head;
+    q->head = t;
+    if (q->tail == NULL)
+        q->tail = t;
+    ready_bitmap |= 1u << t->prio;
+}
+
 static tcb_t *ready_pop_head(uint8_t prio)
 {
     task_queue_t *q = &ready[prio];
@@ -84,6 +87,25 @@ static tcb_t *ready_pop_head(uint8_t prio)
     }
     t->next = NULL;
     return t;
+}
+
+/* Wyjęcie z dowolnego miejsca kolejki (zmiana priorytetu). O(n), ale zadań
+ * o jednym priorytecie jest zwykle kilka. */
+static void ready_remove(tcb_t *t)
+{
+    task_queue_t *q = &ready[t->prio];
+    if (q->head == t)
+    {
+        ready_pop_head(t->prio);
+        return;
+    }
+    tcb_t *prev = q->head;
+    while (prev->next != t)
+        prev = prev->next;
+    prev->next = t->next;
+    if (q->tail == t)
+        q->tail = prev;
+    t->next = NULL;
 }
 
 /* Głowa na koniec kolejki — następne zadanie o tym priorytecie dostaje procesor.
@@ -110,9 +132,126 @@ static void sleep_insert(tcb_t *t)
 {
     tcb_t **pp = &sleep_head;
     while (*pp != NULL && !tick_before(t->wake_tick, (*pp)->wake_tick))
-        pp = &(*pp)->next;               /* równe czasy: za istniejącymi (FIFO) */
+        pp = &(*pp)->sleep_next;         /* równe czasy: za istniejącymi (FIFO) */
+    t->sleep_next = *pp;
+    *pp = t;
+    t->sleeping = 1;
+}
+
+static void sleep_remove(tcb_t *t)
+{
+    tcb_t **pp = &sleep_head;
+    while (*pp != t)
+        pp = &(*pp)->sleep_next;
+    *pp = t->sleep_next;
+    t->sleep_next = NULL;
+    t->sleeping = 0;
+}
+
+/* ---- Kolejki czekających na obiekt ------------------------------------ */
+
+/* Wstaw według priorytetu (najważniejsze pierwsze), równe — w kolejności przyjścia. */
+static void waitq_insert(os_waitq_t *wq, tcb_t *t)
+{
+    tcb_t **pp = &wq->head;
+    while (*pp != NULL && (*pp)->prio >= t->prio)
+        pp = &(*pp)->next;
     t->next = *pp;
     *pp = t;
+}
+
+static void waitq_remove(os_waitq_t *wq, tcb_t *t)
+{
+    tcb_t **pp = &wq->head;
+    while (*pp != t)
+        pp = &(*pp)->next;
+    *pp = t->next;
+    t->next = NULL;
+}
+
+/* ---- Blokowanie, budzenie, zmiana priorytetu (sched_internal.h) -------- */
+
+void os_sched_block(os_waitq_t *wq, uint32_t timeout)
+{
+    tcb_t *self = os_current_tcb;
+
+    ready_pop_head(self->prio);          /* niezmiennik: bieżące jest głową swojej kolejki */
+    self->state       = OS_TASK_BLOCKED;
+    self->wait_result = OS_OK;
+    self->wait_q      = wq;
+    if (wq != NULL)
+        waitq_insert(wq, self);
+    if (timeout != OS_WAIT_FOREVER)
+    {
+        self->wake_tick = os_ticks() + timeout;
+        sleep_insert(self);
+    }
+    port_request_context_switch();       /* wykona się po wyjściu z sekcji krytycznej */
+}
+
+/* Zdejmij zadanie ze wszystkich list czekania i dopisz do gotowych. */
+static void wake_task(tcb_t *t, int result)
+{
+    if (t->wait_q != NULL)
+    {
+        waitq_remove(t->wait_q, t);
+        t->wait_q = NULL;
+    }
+    if (t->sleeping)
+        sleep_remove(t);
+    t->wait_result = (int8_t)result;
+    t->state = OS_TASK_READY;
+    ready_push_tail(t);
+    if (t->prio > os_current_tcb->prio)
+        port_request_context_switch();   /* obudziło się coś ważniejszego — wywłaszcz */
+}
+
+bool os_sched_wake_one(os_waitq_t *wq)
+{
+    if (wq->head == NULL)
+        return false;
+    wake_task(wq->head, OS_OK);          /* głowa = najważniejsze czekające */
+    return true;
+}
+
+void os_sched_set_prio(tcb_t *t, uint8_t prio)
+{
+    if (t->prio == prio)
+        return;
+
+    switch (t->state)
+    {
+    case OS_TASK_RUNNING:
+        /* Zwykle: właściciel mutexu oddaje odziedziczony priorytet. Zostaje głową
+         * kolejki nowego priorytetu (niezmiennik), a PendSV sprawdzi, czy teraz
+         * nie ma kogoś ważniejszego. */
+        ready_remove(t);
+        t->prio = prio;
+        ready_push_head(t);
+        port_request_context_switch();
+        break;
+    case OS_TASK_READY:
+        /* Zwykle: właściciel mutexu dziedziczy priorytet czekającego. */
+        ready_remove(t);
+        t->prio = prio;
+        ready_push_tail(t);
+        if (prio > os_current_tcb->prio)
+            port_request_context_switch();
+        break;
+    case OS_TASK_BLOCKED:
+        t->prio = prio;
+        if (t->wait_q != NULL)
+        {
+            /* Kolejka czekających jest posortowana po priorytecie — przestaw. */
+            os_waitq_t *wq = t->wait_q;
+            waitq_remove(wq, t);
+            waitq_insert(wq, t);
+        }
+        break;
+    default:
+        t->prio = prio;
+        break;
+    }
 }
 
 /* ---- Tworzenie i start ------------------------------------------------ */
@@ -125,9 +264,16 @@ static void tcb_init(tcb_t *tcb, const char *name, os_task_fn fn, void *arg,
     for (uint32_t i = 0; i < stack_words; i++)
         stack[i] = OS_STACK_FILL;
 
+    tcb->next        = NULL;
+    tcb->sleep_next  = NULL;
     tcb->name        = name;
     tcb->prio        = prio;
+    tcb->base_prio   = prio;
     tcb->state       = OS_TASK_READY;
+    tcb->sleeping    = 0;
+    tcb->wait_result = OS_OK;
+    tcb->wait_q      = NULL;
+    tcb->held        = NULL;
     tcb->wake_tick   = 0;
     tcb->stack_base  = stack;
     tcb->stack_words = stack_words;
@@ -144,7 +290,7 @@ int os_task_create(tcb_t *tcb, const char *name, os_task_fn fn, void *arg,
 {
     if (tcb == NULL || fn == NULL || stack == NULL || stack_words < OS_MIN_STACK_WORDS
         || prio >= OS_MAX_PRIORITIES)
-        return -1;
+        return OS_ERROR;
 
     tcb_init(tcb, name, fn, arg, prio, stack, stack_words);
 
@@ -155,7 +301,7 @@ int os_task_create(tcb_t *tcb, const char *name, os_task_fn fn, void *arg,
         port_request_context_switch();
     port_exit_critical(s);
 
-    return 0;
+    return OS_OK;
 }
 
 /* Zadanie idle: działa tylko wtedy, gdy nic innego nie jest gotowe. WFI usypia
@@ -172,7 +318,7 @@ void os_start(void)
     tcb_init(&idle_tcb, "idle", idle_task, NULL, 0, idle_stack, OS_IDLE_STACK_WORDS);
     ready_push_tail(&idle_tcb);
 
-    /* Przerwania wyłączone aż do chwili, w której port uruchomi pierwsze zadanie.
+    /* Sekcja krytyczna aż do chwili, w której port uruchomi pierwsze zadanie.
      * Wcześniej SysTick nie może zgłosić PendSV (patrz port_start_first_task()). */
     (void)port_enter_critical();
 
@@ -190,28 +336,18 @@ void os_start(void)
 
 void os_yield(void)
 {
+    if (port_in_isr())
+        return;
     uint32_t s = port_enter_critical();
     ready_rotate(os_current_tcb->prio);
     port_request_context_switch();       /* PendSV czeka na koniec sekcji krytycznej */
     port_exit_critical(s);
 }
 
-/* Wyjmij bieżące zadanie z gotowych i uśpij do ticka `wake`. */
-static void sleep_until(uint32_t wake)
-{
-    uint32_t s = port_enter_critical();
-    tcb_t *self = os_current_tcb;
-    ready_pop_head(self->prio);          /* niezmiennik: bieżące jest głową swojej kolejki */
-    self->state     = OS_TASK_BLOCKED;
-    self->wake_tick = wake;
-    sleep_insert(self);
-    port_request_context_switch();
-    port_exit_critical(s);               /* tu PendSV od razu przełącza na inne zadanie,
-                                          * a wracamy dopiero po obudzeniu */
-}
-
 void os_delay(uint32_t ticks)
 {
+    if (port_in_isr())
+        return;                          /* przerwanie nie może czekać */
     if (os_current_tcb == NULL)
     {
         /* Przed os_start() nie ma czego uśpić — czekamy aktywnie (SysTick już działa). */
@@ -224,21 +360,29 @@ void os_delay(uint32_t ticks)
         os_yield();
         return;
     }
-    sleep_until(os_ticks() + ticks);
+    uint32_t s = port_enter_critical();
+    os_sched_block(NULL, ticks);         /* NULL: czekamy tylko na czas */
+    port_exit_critical(s);               /* tu PendSV przełącza na inne zadanie,
+                                          * a wracamy dopiero po obudzeniu */
 }
 
 void os_delay_until(uint32_t *prev_wake, uint32_t period)
 {
+    if (port_in_isr())
+        return;
+    uint32_t s = port_enter_critical();
     uint32_t wake = *prev_wake + period;
     *prev_wake = wake;
-    if (tick_before(os_ticks(), wake))
-        sleep_until(wake);
+    uint32_t now = os_ticks();
+    if (tick_before(now, wake))
+        os_sched_block(NULL, wake - now);
     /* Termin już minął (zadanie się spóźniło) — nie śpimy, nadrabiamy od razu. */
+    port_exit_critical(s);
 }
 
 /* ---- Wywoływane z przerwań -------------------------------------------- */
 
-/* Z PendSV_Handler przy wyłączonych przerwaniach. Musi być krótkie. */
+/* Z PendSV_Handler przy podniesionym BASEPRI. Musi być krótkie. */
 void os_pick_next(void)
 {
     tcb_t *cur = os_current_tcb;
@@ -267,37 +411,32 @@ void os_pick_next(void)
 /* Z os_tick_isr(), czyli z SysTick_Handler, co 1 ms. */
 void os_sched_tick(void)
 {
-    tcb_t *cur = os_current_tcb;
-    if (cur == NULL)
+    if (os_current_tcb == NULL)
         return;                          /* scheduler jeszcze nie wystartował */
 
-    bool need_switch = false;
+    /* SysTick ma najniższy priorytet — przerwanie wołające API RTOS-a (np. UART
+     * wkładający bajt do kolejki) mogłoby wejść w połowie zmiany list. */
+    uint32_t s = port_enter_critical();
 
-    /* 1. Budzenie: lista jest posortowana, więc sprawdzamy tylko jej początek. */
+    /* 1. Budzenie: lista jest posortowana, więc sprawdzamy tylko jej początek.
+     *    Kto jeszcze czekał na obiekt, dostaje OS_TIMEOUT. */
     uint32_t now = os_ticks();
     while (sleep_head != NULL && !tick_before(now, sleep_head->wake_tick))
-    {
-        tcb_t *t = sleep_head;
-        sleep_head = t->next;
-        t->state = OS_TASK_READY;
-        ready_push_tail(t);
-        if (t->prio > cur->prio)
-            need_switch = true;          /* obudziło się coś ważniejszego — wywłaszcz */
-    }
+        wake_task(sleep_head, OS_TIMEOUT);
 
     /* 2. Kwant: liczy się tylko wtedy, gdy jest z kim się dzielić (inne gotowe
      *    zadanie o tym samym priorytecie). Samotne zadanie działa bez przerw. */
+    tcb_t *cur = os_current_tcb;
     if (cur->state == OS_TASK_RUNNING && ready[cur->prio].head->next != NULL)
     {
         if (++slice_ticks >= OS_TIME_SLICE_TICKS)
         {
             ready_rotate(cur->prio);
-            need_switch = true;
+            port_request_context_switch();
         }
     }
 
-    if (need_switch)
-        port_request_context_switch();   /* PendSV wykona się zaraz po wyjściu z SysTick */
+    port_exit_critical(s);
 }
 
 /* ---- Koniec zadania --------------------------------------------------- */
@@ -306,6 +445,7 @@ void os_sched_tick(void)
  * Tu „wraca” funkcja zadania, jeśli kiedyś zakończy pętlę — port wpisał adres
  * task_exit do LR w początkowej ramce stosu. Zadanie wypada z kolejki gotowych
  * i oddaje procesor; jego TCB i stos można potem użyć ponownie.
+ * (Mutexy trzymane przez kończące się zadanie zostają zablokowane — to błąd aplikacji.)
  */
 static void task_exit(void)
 {

@@ -7,6 +7,8 @@
  *   tcb_t, os_task_create(), os_start(), os_yield(), statystyki
  * Etap 3 (scheduler priorytetowy) — zaimplementowane:
  *   priorytety, os_delay(), os_delay_until(), zadanie idle, pomiar CPU
+ * Etap 4 (synchronizacja) — zaimplementowane:
+ *   semafory, mutexy z dziedziczeniem priorytetu, kolejki, limity czasu
  *
  * Kolejne etapy dopisują resztę. Docelowe API (z docs/01-od-petli-do-rtosa.md)
  * jest niżej w komentarzu, żeby było widać, dokąd zmierzamy — odkomentowuj
@@ -18,6 +20,13 @@
 #include <stdint.h>
 
 #include "os_config.h"
+
+/* Wyniki funkcji, które mogą czekać. */
+#define OS_OK            0
+#define OS_TIMEOUT      (-1)     /* minął limit czasu (albo timeout = 0 i zasób zajęty) */
+#define OS_ERROR        (-2)     /* złe użycie: np. mutex z przerwania, unlock nie przez właściciela */
+
+#define OS_WAIT_FOREVER  0xFFFFFFFFu   /* timeout: czekaj bez limitu */
 
 /* ---- Etap 1: czas ------------------------------------------------------ */
 
@@ -35,24 +44,39 @@ typedef void (*os_task_fn)(void *arg);
 typedef enum {
     OS_TASK_READY,          /* gotowe, czeka na procesor */
     OS_TASK_RUNNING,        /* wykonuje się teraz (zawsze dokładnie jedno) */
-    OS_TASK_BLOCKED,        /* śpi w os_delay() — nie bierze udziału w wyborze */
+    OS_TASK_BLOCKED,        /* czeka: na czas (os_delay) albo na obiekt (semafor, mutex, kolejka) */
     OS_TASK_EXITED,         /* funkcja zadania wróciła — zadanie wypadło z planowania */
 } os_task_state_t;
 
+struct tcb;
+struct os_mutex;
+
+/* Kolejka zadań czekających na obiekt (semafor, mutex, kolejkę). Posortowana po
+ * priorytecie: obiekt zawsze budzi najważniejsze czekające zadanie (docs/05). */
+typedef struct os_waitq {
+    struct tcb *head;
+} os_waitq_t;
+
 /*
- * TCB (Task Control Block) — wszystko, co jądro wie o zadaniu (docs/03 rozdz. 2, docs/04).
+ * TCB (Task Control Block) — wszystko, co jądro wie o zadaniu (docs/03 rozdz. 2, docs/04, docs/05).
  * Aplikacja przydziela TCB i stos statycznie i przekazuje je do os_task_create();
  * jądro nie używa malloc.
  */
 typedef struct tcb {
     uint32_t     *sp;           /* zapisany wskaźnik stosu — MUSI być pierwszym polem,
                                  * bo PendSV (context_switch.S) czyta go spod [tcb + 0] */
-    struct tcb   *next;         /* następne na liście, na której zadanie akurat jest:
-                                 * gotowych swojego priorytetu albo śpiących */
+    struct tcb   *next;         /* następne w kolejce gotowych swojego priorytetu
+                                 * albo w kolejce czekających na obiekt (wait_q) */
+    struct tcb   *sleep_next;   /* następne na liście śpiących (os_delay, limit czasu) */
     const char   *name;         /* do raportów i debuggera */
-    uint8_t       prio;         /* 0 .. OS_MAX_PRIORITIES-1, większy = ważniejszy; 0 ma idle */
+    uint8_t       prio;         /* bieżący: 0 .. OS_MAX_PRIORITIES-1, większy = ważniejszy; 0 ma idle */
+    uint8_t       base_prio;    /* nadany przy tworzeniu; prio bywa wyższy przez dziedziczenie */
     uint8_t       state;        /* os_task_state_t */
-    uint32_t      wake_tick;    /* BLOCKED: tick, w którym zadanie ma się obudzić */
+    uint8_t       sleeping;     /* 1 = jest na liście śpiących */
+    int8_t        wait_result;  /* po obudzeniu: OS_OK albo OS_TIMEOUT */
+    os_waitq_t   *wait_q;       /* na czym czeka (NULL = tylko na czas albo wcale) */
+    struct os_mutex *held;      /* mutexy, które zadanie trzyma (lista przez next_held) */
+    uint32_t      wake_tick;    /* śpiące: tick, w którym zadanie ma się obudzić */
     uint32_t     *stack_base;   /* najniższy adres stosu — tu dochodzi przepełnienie */
     uint32_t      stack_words;  /* rozmiar stosu w słowach 32-bitowych */
     uint32_t      run_count;    /* ile razy zadanie dostało procesor */
@@ -82,7 +106,7 @@ void os_yield(void);
 
 /* Uśpij bieżące zadanie na `ticks` ticków (1 tick = 1/OS_TICK_HZ s). Zadanie
  * nie zużywa w tym czasie procesora. os_delay(0) działa jak os_yield().
- * Tylko z zadania — nigdy z przerwania. */
+ * Tylko z zadania — z przerwania nic nie robi. */
 void os_delay(uint32_t ticks);
 
 /* Uśpij do *prev_wake + period, potem *prev_wake += period. Dla zadań
@@ -113,27 +137,56 @@ extern tcb_t *volatile os_current_tcb;
  * przy zamaskowanych przerwaniach. */
 void os_pick_next(void);
 
-/* ---- Etap 4–5: plan API ------------------------------------------------ */
-#if 0
-#define OS_WAIT_FOREVER 0xFFFFFFFFu
+/* ---- Etap 4: synchronizacja (docs/05) ---------------------------------- */
+/*
+ * Zasady:
+ *   - timeout w tickach: 0 = nie czekaj (spróbuj i wróć), OS_WAIT_FOREVER = bez limitu,
+ *   - funkcje, które mogą czekać, wołamy TYLKO z zadań (z przerwania → OS_ERROR),
+ *   - z przerwania wolno: os_sem_give, os_queue_send_isr — i tylko z przerwań
+ *     o priorytecie >= PORT_MAX_SYSCALL_PRIO (port.h).
+ * Struktury są jawne, żeby dało się je tworzyć statycznie, ale pola zmienia
+ * tylko jądro.
+ */
 
-/* Etap 4: synchronizacja */
-typedef struct os_sem   os_sem_t;
-typedef struct os_mutex os_mutex_t;           /* z dziedziczeniem priorytetu */
-typedef struct os_queue os_queue_t;
+/* Semafor zliczający: „coś się wydarzyło N razy” / „jest N wolnych zasobów”. */
+typedef struct os_sem {
+    uint32_t   count;
+    os_waitq_t waiters;
+} os_sem_t;
 
 void os_sem_init(os_sem_t *s, uint32_t initial);
-int  os_sem_take(os_sem_t *s, uint32_t timeout);
-void os_sem_give(os_sem_t *s);                /* wolno wołać z przerwania */
+int  os_sem_take(os_sem_t *s, uint32_t timeout);   /* count > 0 → count--, inaczej czekaj */
+void os_sem_give(os_sem_t *s);                     /* count++ i obudź czekającego; także z przerwania */
+
+/* Mutex: wyłączny dostęp do zasobu. Ma właściciela — odblokować może tylko on.
+ * Nie jest rekurencyjny (drugi lock w tym samym zadaniu → OS_ERROR).
+ * Dziedziczenie priorytetu: OS_MUTEX_PRIO_INHERITANCE w os_config.h. */
+typedef struct os_mutex {
+    struct tcb      *owner;     /* NULL = wolny */
+    struct os_mutex *next_held; /* następny mutex trzymany przez tego samego właściciela */
+    os_waitq_t       waiters;
+} os_mutex_t;
 
 void os_mutex_init(os_mutex_t *m);
 int  os_mutex_lock(os_mutex_t *m, uint32_t timeout);   /* NIGDY z przerwania */
-void os_mutex_unlock(os_mutex_t *m);
+int  os_mutex_unlock(os_mutex_t *m);
+
+/* Kolejka: przekazywanie danych (kopii elementów o stałym rozmiarze) między
+ * zadaniami albo z przerwania do zadania. Bufor dostarcza wołający. */
+typedef struct os_queue {
+    uint8_t   *buf;             /* capacity × item_size bajtów */
+    uint32_t   item_size;
+    uint32_t   capacity;
+    uint32_t   count;           /* ile elementów jest w kolejce */
+    uint32_t   read_idx;        /* skąd czytać następny element */
+    uint32_t   write_idx;       /* gdzie zapisać następny element */
+    os_waitq_t readers;         /* czekają, bo kolejka pusta */
+    os_waitq_t writers;         /* czekają, bo kolejka pełna */
+} os_queue_t;
 
 void os_queue_init(os_queue_t *q, void *buf, uint32_t item_size, uint32_t capacity);
 int  os_queue_send(os_queue_t *q, const void *item, uint32_t timeout);
-int  os_queue_send_isr(os_queue_t *q, const void *item);   /* nie blokuje */
+int  os_queue_send_isr(os_queue_t *q, const void *item);   /* nie czeka: pełna → OS_TIMEOUT */
 int  os_queue_receive(os_queue_t *q, void *item, uint32_t timeout);
-#endif
 
 #endif /* OS_H */

@@ -16,6 +16,8 @@
  * Obsługa FPU zakłada, że rdzeń ma FPU (F746: FPv5-SP, H7S78: FPv5-DP —
  * w obu przypadkach są rejestry S16–S31).
  */
+#include "port_config.h"
+
     .syntax unified
     .thumb
 
@@ -38,7 +40,7 @@ SVC_Handler:
     isb
 
     movs    r0, #0
-    msr     basepri, r0             @ odmaskuj SysTick i PendSV (port_start_first_task je zamaskował)
+    msr     basepri, r0             @ odmaskuj przerwania (port_start_first_task je zamaskował)
 
     bx      lr                      @ EXC_RETURN: sprzęt zdejmuje R0–R3, R12, LR, PC, xPSR z PSP
                                     @ i procesor startuje w funkcji zadania
@@ -66,11 +68,15 @@ PendSV_Handler:
     str     r0, [r1]                @ os_current_tcb->sp = r0
 
     /* --- 2. Wybór następnego zadania (C, task.c) --- */
-    cpsid   i                       @ os_pick_next() zmienia struktury jądra
-    dsb
-    isb
-    bl      os_pick_next            @ ustawia nowe os_current_tcb (niszczy r0–r3, r12, lr)
+    mov     r0, #PORT_MAX_SYSCALL_BASEPRI
+    cpsid   i                       @ sekcja krytyczna jak port_enter_critical():
+    msr     basepri, r0             @ os_pick_next() zmienia struktury jądra, więc
+    dsb                             @ przerwania wołające API RTOS-a muszą poczekać
+    isb                             @ (cpsid/cpsie: errata 837070 Cortex-M7 r0p1)
     cpsie   i
+    bl      os_pick_next            @ ustawia nowe os_current_tcb (niszczy r0–r3, r12, lr)
+    mov     r0, #0
+    msr     basepri, r0
 
     /* --- 3. Odtworzenie nowego zadania z jego stosu --- */
     ldr     r1, =os_current_tcb

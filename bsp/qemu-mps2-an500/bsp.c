@@ -65,3 +65,44 @@ void bsp_display_flush(const void *addr, size_t len)
     (void)addr;
     (void)len;
 }
+
+/* ---- Przerwania: odbiór UART (docs/05). Przycisku w QEMU nie ma. ---------- */
+
+__attribute__((weak)) void bsp_console_rx_callback(uint8_t byte)
+{
+    (void)byte;
+}
+
+__attribute__((weak)) void bsp_button_callback(void)
+{
+}
+
+void bsp_console_rx_irq_enable(uint32_t nvic_prio)
+{
+    NVIC_SetPriority(UARTRX0_IRQn, nvic_prio);
+    CMSDK_UART0->CTRL |= CMSDK_UART_CTRL_RXINTEN;
+    NVIC_EnableIRQ(UARTRX0_IRQn);
+}
+
+void UARTRX0_IRQHandler(void)
+{
+    CMSDK_UART0->INTSTATUS = CMSDK_UART_INT_RX;
+    while (CMSDK_UART0->STATE & CMSDK_UART_STATE_RXFULL)
+        bsp_console_rx_callback((uint8_t)(CMSDK_UART0->DATA & 0xFFu));
+}
+
+uint32_t bsp_console_rx_overruns(void)
+{
+    return 0;
+}
+
+bool bsp_button_irq_enable(uint32_t nvic_prio)
+{
+    (void)nvic_prio;
+    return false;
+}
+
+bool bsp_button_pressed(void)
+{
+    return false;
+}

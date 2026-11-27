@@ -6,6 +6,7 @@
  *   LD1   zielona dioda, PI1 (aktywna stanem wysokim)
  *   VCP   USART1: TX = PA9, RX = PB7 (AF7) → ST-Link → /dev/ttyACM0
  *   LCD   RK043FN48H 480×272, równoległe RGB przez LTDC (docs/03a)
+ *   B1    niebieski przycisk USER, PI11 (wciśnięty = 1), przerwanie EXTI11
  */
 #include <string.h>
 
@@ -145,6 +146,80 @@ void bsp_console_write(const char *buf, size_t len)
 {
     for (size_t i = 0; i < len; i++)
         bsp_console_putc(buf[i]);
+}
+
+/* ---- Przerwania: odbiór UART i przycisk (docs/05) ------------------------ */
+
+static volatile uint32_t rx_overruns;
+
+__attribute__((weak)) void bsp_console_rx_callback(uint8_t byte)
+{
+    (void)byte;
+}
+
+__attribute__((weak)) void bsp_button_callback(void)
+{
+}
+
+void bsp_console_rx_irq_enable(uint32_t nvic_prio)
+{
+    NVIC_SetPriority(USART1_IRQn, nvic_prio);
+    USART1->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NCF;
+    USART1->CR1 |= USART_CR1_RXNEIE;     /* przerwanie przy RXNE (i przy overrun) */
+    NVIC_EnableIRQ(USART1_IRQn);
+}
+
+/* Bajt przy 115200 przychodzi co ~87 µs. Przerwanie zabiera go od razu, więc
+ * nic nie ginie — w przeciwieństwie do odpytywania co 1 ms w etapie 1. */
+void USART1_IRQHandler(void)
+{
+    uint32_t isr = USART1->ISR;
+    if (isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE))
+    {
+        if (isr & USART_ISR_ORE)
+            rx_overruns++;
+        USART1->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NCF;
+    }
+    if (isr & USART_ISR_RXNE)
+        bsp_console_rx_callback((uint8_t)USART1->RDR);   /* odczyt RDR kasuje RXNE */
+}
+
+uint32_t bsp_console_rx_overruns(void)
+{
+    return rx_overruns;
+}
+
+bool bsp_button_irq_enable(uint32_t nvic_prio)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOIEN;
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
+    (void)RCC->APB2ENR;
+
+    GPIOI->MODER &= ~(3u << (11 * 2));   /* PI11: wejście (na płytce jest rezystor w dół) */
+
+    /* EXTI11 ← port I. SYSCFG->EXTICR[2] obsługuje linie 8–11, po 4 bity na linię. */
+    SYSCFG->EXTICR[2] = (SYSCFG->EXTICR[2] & ~(0xFu << 12)) | (8u << 12);
+    EXTI->RTSR |= 1u << 11;              /* zbocze narastające = naciśnięcie */
+    EXTI->PR    = 1u << 11;              /* skasuj ewentualne stare zgłoszenie */
+    EXTI->IMR  |= 1u << 11;
+
+    NVIC_SetPriority(EXTI15_10_IRQn, nvic_prio);
+    NVIC_EnableIRQ(EXTI15_10_IRQn);
+    return true;
+}
+
+void EXTI15_10_IRQHandler(void)
+{
+    if (EXTI->PR & (1u << 11))
+    {
+        EXTI->PR = 1u << 11;             /* kasowanie: zapis jedynki */
+        bsp_button_callback();
+    }
+}
+
+bool bsp_button_pressed(void)
+{
+    return (GPIOI->IDR & (1u << 11)) != 0u;
 }
 
 int bsp_console_getc(void)

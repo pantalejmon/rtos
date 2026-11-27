@@ -31,6 +31,23 @@ void bsp_console_putc(char c);
 void bsp_console_write(const char *buf, size_t len);
 int  bsp_console_getc(void);   /* zwraca bajt albo -1, gdy nic nie przyszło; nie blokuje */
 
+/* ---- Przerwania płytki → aplikacja (docs/05) ---------------------------
+ * Callbacki są słabe (puste) w bsp.c; aplikacja definiuje własne. Wykonują się
+ * W PRZERWANIU: z API RTOS-a wolno w nich tylko os_sem_give / os_queue_send_isr,
+ * a priorytet przerwania (nvic_prio) musi być >= PORT_MAX_SYSCALL_PRIO (port.h). */
+
+/* Każdy odebrany bajt konsoli trafia do bsp_console_rx_callback(). Od tej chwili
+ * nie używaj bsp_console_getc() — bajty zabiera przerwanie. */
+void bsp_console_rx_irq_enable(uint32_t nvic_prio);
+void bsp_console_rx_callback(uint8_t byte);
+uint32_t bsp_console_rx_overruns(void);   /* ile bajtów zginęło w sprzęcie (overrun) */
+
+/* Przycisk użytkownika (B1 na F746G-DISCO): callback przy naciśnięciu.
+ * false = płytka nie ma przycisku (QEMU). */
+bool bsp_button_irq_enable(uint32_t nvic_prio);
+void bsp_button_callback(void);
+bool bsp_button_pressed(void);
+
 /* Kopia wszystkiego, co printf wysyła na konsolę. Słaba funkcja w syscalls.c
  * nic nie robi; aplikacja może ją nadpisać (app/lcd_console.c → ekran). */
 void console_mirror_write(const char *buf, int len);
