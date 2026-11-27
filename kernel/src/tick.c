@@ -1,8 +1,8 @@
 /*
  * tick.c — czas systemowy.
  *
- * Etap 2: co tick odliczamy kwant round-robin (os_sched_tick w task.c).
- * Etap 3 dopisze tu budzenie zadań z listy śpiących.
+ * Co tick os_sched_tick() (task.c) budzi zadania z listy śpiących
+ * i odlicza kwant round-robin.
  */
 #include "os.h"
 #include "sched_internal.h"

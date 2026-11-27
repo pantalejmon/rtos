@@ -20,6 +20,13 @@ void port_init(uint32_t core_clock_hz, uint32_t tick_hz)
     NVIC_SetPriority(PendSV_IRQn, PORT_LOWEST_PRIO);
     NVIC_SetPriority(SysTick_IRQn, PORT_LOWEST_PRIO);
 
+    /* Licznik cykli DWT do pomiaru czasu zadań (port_cycles). TRCENA włącza
+     * bloki śledzenia (DWT, ITM); na M7 DWT trzeba też odblokować kluczem w LAR. */
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->LAR = 0xC5ACCE55u;
+    DWT->CYCCNT = 0;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
     /* SysTick_Config liczy od 0, stąd w środku jest (ticks - 1); zwraca 1 przy błędzie. */
     if (SysTick_Config(core_clock_hz / tick_hz) != 0u)
     {

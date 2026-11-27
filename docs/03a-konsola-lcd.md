@@ -122,5 +122,5 @@ openocd -f bsp/stm32f746g-disco/openocd.cfg -c "init" \
 
 ## 7. Co dalej z ekranem
 
-- **etap 3**: podgląd zadań na żywo, czyli tabela stanów, zużycia CPU i stosów odświeżana w miejscu zamiast przewijania,
+- **etap 3** (zrobione, [docs/04](04-scheduler-priorytetowy.md)): podgląd zadań na żywo, czyli tabela stanów, zużycia CPU i stosów odświeżana w miejscu zamiast przewijania,
 - **etap 5**: SDRAM (FMC), pełny kolor RGB565, DMA2D do szybkiego wypełniania i kopiowania prostokątów, dotyk (FT5336 po I2C).

@@ -14,4 +14,10 @@
 bool lcd_console_init(void);
 void lcd_console_write(const char *buf, size_t len);
 
+/* Odświeżanie w miejscu zamiast przewijania (podgląd zadań, docs/04):
+ *   lcd_console_home();  printf(...tabela...);  lcd_console_clear_below();
+ * Każde '\n' czyści resztę wiersza, więc krótsza linia nie zostawia śmieci. */
+void lcd_console_home(void);
+void lcd_console_clear_below(void);
+
 #endif /* LCD_CONSOLE_H */

@@ -37,6 +37,21 @@ static inline void port_exit_critical(uint32_t primask)
     __set_PRIMASK(primask);
 }
 
+/* Numer najstarszego ustawionego bitu (x != 0). Cortex-M3 i nowsze mają
+ * instrukcję CLZ (count leading zeros): jedna instrukcja zamiast pętli po
+ * 32 bitach — tak scheduler znajduje najwyższy gotowy priorytet (docs/04). */
+static inline uint32_t port_highest_bit(uint32_t x)
+{
+    return 31u - __CLZ(x);
+}
+
+/* Licznik cykli rdzenia DWT->CYCCNT (216 MHz na F746 → przekręca się co ~20 s).
+ * Włącza go port_init(). QEMU go nie emuluje — tam zwraca 0. */
+static inline uint32_t port_cycles(void)
+{
+    return DWT->CYCCNT;
+}
+
 /* Czekaj na przerwanie (zadanie idle). */
 static inline void port_wait_for_interrupt(void)
 {

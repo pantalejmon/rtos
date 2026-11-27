@@ -70,8 +70,27 @@ static void scroll(void)
     dirty_all = true;
 }
 
+static void mark_dirty(uint16_t row);
+
+/* Wyczyść wiersz `row` od kolumny `col` do końca. */
+static void clear_row_from(uint16_t row, uint16_t col)
+{
+    if (col >= cols)
+        return;
+    uint8_t *p = disp.fb + (uint32_t)row * LINE_H * disp.width + col * FONT6X12_WIDTH;
+    for (int y = 0; y < LINE_H; y++)
+    {
+        memset(p, BG, (size_t)(cols - col) * FONT6X12_WIDTH);
+        p += disp.width;
+    }
+    mark_dirty(row);
+}
+
 static void newline(void)
 {
+    /* Reszta wiersza za tekstem mogła zostać po poprzedniej zawartości
+     * (po lcd_console_home()) — czyścimy ją, jak „erase to end of line” w terminalu. */
+    clear_row_from(cy, cx);
     cx = 0;
     if (cy + 1 < rows)
         cy++;
@@ -141,6 +160,30 @@ void lcd_console_write(const char *buf, size_t len)
         bsp_display_flush(disp.fb, (size_t)rows * LINE_H * disp.width);
     }
     else if (dirty_first <= dirty_last)
+    {
+        const uint32_t row_bytes = (uint32_t)LINE_H * disp.width;
+        bsp_display_flush(disp.fb + dirty_first * row_bytes,
+                          (size_t)(dirty_last - dirty_first + 1u) * row_bytes);
+    }
+}
+
+void lcd_console_home(void)
+{
+    cx = 0;
+    cy = 0;
+}
+
+void lcd_console_clear_below(void)
+{
+    if (!ready)
+        return;
+    dirty_first = rows;
+    dirty_last  = 0;
+    dirty_all   = false;
+    clear_row_from(cy, cx);
+    for (uint16_t r = cy + 1u; r < rows; r++)
+        clear_row_from(r, 0);
+    if (dirty_first <= dirty_last)
     {
         const uint32_t row_bytes = (uint32_t)LINE_H * disp.width;
         bsp_display_flush(disp.fb + dirty_first * row_bytes,
