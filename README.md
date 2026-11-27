@@ -33,15 +33,16 @@ W CLion: *File → Open* na katalogu projektu, a presety pojawią się jako prof
 
 1. [01 — Od pętli `while(1)` do RTOS-a](docs/01-od-petli-do-rtosa.md): koncepcja, przełączanie kontekstu na Cortex-M7, plan projektu
 2. [02 — Środowisko i pierwszy start](docs/02-srodowisko-i-pierwszy-start.md): narzędzia, CLion, startup, linker script, zegar 216 MHz
-3. 03 — Przełączanie kontekstu *(następny)*
-4. 04 — Scheduler z priorytetami i czasem
+3. [03 — Przełączanie kontekstu](docs/03-przelaczanie-kontekstu.md): TCB, stos nowego zadania, SVC, PendSV, round-robin
+4. 04 — Scheduler z priorytetami i czasem *(następny)*
 5. 05 — Synchronizacja
 
 ## Stan
 
 - [x] Szablon projektu, CMake, presety, QEMU
-- [ ] Etap 1 na płytce: miganie LD1 + `printf` przez ST-Link (kod gotowy, czeka na płytkę)
-- [ ] Etap 2: przełączanie kontekstu
+- [x] Etap 1 na płytce: miganie LD1 + `printf` przez ST-Link
+- [x] Etap 2: przełączanie kontekstu, round-robin z wywłaszczaniem
+- [ ] Etap 3: scheduler priorytetowy, `os_delay`, zadanie idle
 
 ## Licencje
 

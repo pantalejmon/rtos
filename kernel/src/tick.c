@@ -1,16 +1,18 @@
 /*
  * tick.c — czas systemowy.
  *
- * Etap 3 dopisze tu budzenie zadań z listy śpiących i zgłaszanie
- * przełączenia kontekstu (port_request_context_switch()).
+ * Etap 2: co tick odliczamy kwant round-robin (os_sched_tick w task.c).
+ * Etap 3 dopisze tu budzenie zadań z listy śpiących.
  */
 #include "os.h"
+#include "sched_internal.h"
 
 static volatile uint32_t tick_count;
 
 void os_tick_isr(void)
 {
     tick_count++;
+    os_sched_tick();
 }
 
 uint32_t os_ticks(void)

@@ -8,7 +8,7 @@
  *
  * Mapa RAM (od dołu):  .data | .bss | sterta (_heap_start.._heap_end) | ... | stos główny (MSP) przy _estack
  * Stos główny używają: Reset_Handler, main() przed startem schedulera
- * i WSZYSTKIE przerwania. Zadania RTOS-a dostaną własne stosy (etap 2).
+ * i WSZYSTKIE przerwania. Zadania RTOS-a mają własne stosy (PSP, docs/03).
  */
 
 ENTRY(Reset_Handler)

@@ -1,6 +1,7 @@
 # Jądro: czyste C, zero rejestrów sprzętowych — wszystko przez port.h.
 add_library(kernel OBJECT
     src/tick.c
+    src/task.c
 )
 target_include_directories(kernel
     PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include

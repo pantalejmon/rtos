@@ -6,7 +6,13 @@
 
 #define OS_TICK_HZ            1000u   /* tick co 1 ms */
 
-/* Etap 2+ */
+/* Etap 2 */
+#define OS_TIME_SLICE_TICKS   10u     /* kwant round-robin: po tylu tickach SysTick wymusza zmianę zadania */
+#define OS_MIN_STACK_WORDS    64u     /* najgorszy przypadek samej ramki: 8 (sprzęt) + 18 (FPU S0–S15, FPSCR, wyr.)
+                                       * + 16 (S16–S31) + 9 (R4–R11, EXC_RETURN) = 51 słów, reszta na funkcję zadania */
+#define OS_STACK_FILL         0xA5A5A5A5u   /* wzór, którym jądro wypełnia nowy stos (pomiar zużycia) */
+
+/* Etap 3+ */
 #define OS_MAX_TASKS          8u
 #define OS_MAX_PRIORITIES     32u     /* bitmapa gotowych zadań mieści się w jednym słowie → CLZ */
 #define OS_IDLE_STACK_WORDS   128u

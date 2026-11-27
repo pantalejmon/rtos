@@ -45,12 +45,26 @@ static inline void port_wait_for_interrupt(void)
 }
 
 /* Zgłoś potrzebę przełączenia kontekstu — PendSV wykona się, gdy skończą się
- * wszystkie inne przerwania (etap 2). */
+ * wszystkie inne przerwania. */
 static inline void port_request_context_switch(void)
 {
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
     __DSB();
     __ISB();
 }
+
+/*
+ * Układa na nowym stosie ramkę wyglądającą tak, jakby zadanie zostało kiedyś
+ * przerwane tuż przed pierwszą instrukcją fn (docs/03, rozdz. 3). Zwraca
+ * wskaźnik stosu do zapisania w tcb->sp.
+ *   stack_top — adres TUŻ ZA końcem tablicy stosu (stos rośnie w dół)
+ *   exit_fn   — trafia do LR: tu skoczy fn, gdyby kiedyś wróciła
+ */
+uint32_t *port_stack_init(uint32_t *stack_top, void (*fn)(void *), void *arg,
+                          void (*exit_fn)(void));
+
+/* Uruchamia zadanie os_current_tcb przez instrukcję svc. Wołać przy wyłączonych
+ * przerwaniach (PRIMASK = 1). Nie wraca. */
+void port_start_first_task(void) __attribute__((noreturn));
 
 #endif /* PORT_H */

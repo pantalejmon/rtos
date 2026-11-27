@@ -111,7 +111,7 @@ while (1)
 
 To już prawie system operacyjny, ale **kooperacyjny**: każda funkcja musi sama szybko oddać sterowanie. Jedna, która liczy 50 ms, zatrzymuje wszystkie pozostałe. Kod nadal jest pocięty na maszyny stanów.
 
-> W repozytorium dokładnie ten etap jest zaimplementowany w `app/main.c` (etap 1 projektu).
+> W repozytorium dokładnie ten etap był zaimplementowany w `app/main.c` jako etap 1 projektu (commit `14cd200`). Od etapu 2 `main.c` zawiera już zadania z RTOS-a, patrz [03](03-przelaczanie-kontekstu.md).
 
 **Wniosek:** chcemy pisać `send(); wait_for_reply(); parse();` jak zwykły kod i żeby czekanie nie blokowało innych. Do tego każda czynność potrzebuje własnego stosu i własnej kopii rejestrów. Tym właśnie jest zadanie w RTOS-ie.
 
@@ -341,8 +341,8 @@ Każda warstwa korzysta tylko z tej pod sobą. Jądro i port pozostają bez zmia
 
 ### Etapy
 
-- [ ] **Bare-metal start:** startup, linker script, zegar 216 MHz, SysTick, dioda LD1, `printf` przez UART z ST-Linka. *(kod gotowy w szablonie, czeka na test na płytce)*
-- [ ] **Przełączanie kontekstu:** TCB, stosy, PendSV, start pierwszego zadania przez SVC, round-robin dla 2–3 zadań.
+- [x] **Bare-metal start:** startup, linker script, zegar 216 MHz, SysTick, dioda LD1, `printf` przez UART z ST-Linka. *(przetestowane na płytce 2026-11-27)*
+- [x] **Przełączanie kontekstu:** TCB, stosy, PendSV, start pierwszego zadania przez SVC, round-robin dla 2–3 zadań. *(przetestowane na płytce 2026-11-27, [docs/03](03-przelaczanie-kontekstu.md))*
 - [ ] **Scheduler priorytetowy:** bitmapa gotowych zadań z instrukcją `CLZ`, `os_delay`, lista śpiących, zadanie idle z `WFI`.
 - [ ] **Synchronizacja:** sekcje krytyczne przez `BASEPRI`, semafory, mutexy z dziedziczeniem priorytetu, kolejki.
 - [ ] **Sterowniki pod RTOS-em:** UART z DMA, SDRAM, ekran (LTDC + DMA2D), dotyk.
@@ -356,6 +356,6 @@ Linux, CLion (licencja niekomercyjna), kompilator `arm-none-eabi-gcc`, OpenOCD d
 ### Kolejne dokumenty
 
 1. **02 — Środowisko i pierwszy start:** instalacja narzędzi, struktura repozytorium, startup, linker script, miganie diodą.
-2. **03 — Przełączanie kontekstu:** pierwsze dwa zadania na round-robin.
+2. **[03 — Przełączanie kontekstu](03-przelaczanie-kontekstu.md):** pierwsze zadania na round-robin.
 3. **04 — Scheduler z priorytetami i czasem.**
 4. **05 — Synchronizacja.**

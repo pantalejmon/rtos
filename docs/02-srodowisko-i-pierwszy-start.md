@@ -226,6 +226,8 @@ newlib-nano kończy `printf` na funkcji `_write()` w `bsp/common/syscalls.c`. Ta
 
 ## 6. Program etapu 1
 
+> Ten rozdział opisuje `app/main.c` z etapu 1 (commit `14cd200`, `git show 14cd200:app/main.c`). Obecny `main.c` to już etap 2, opisany w [03](03-przelaczanie-kontekstu.md).
+
 `app/main.c` to scheduler kooperacyjny z kroku 3 dokumentu 01:
 
 | Czynność | Okres | Co robi |
