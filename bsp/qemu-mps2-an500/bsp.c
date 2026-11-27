@@ -106,3 +106,94 @@ bool bsp_button_pressed(void)
 {
     return false;
 }
+
+/* ---- „DMA” (docs/06): QEMU MPS2 nie ma DMA dla UART — wysyłamy od razu
+ * i od razu zgłaszamy koniec. Sterownik konsoli działa bez zmian. ----------- */
+
+__attribute__((weak)) void bsp_console_tx_done_callback(void)
+{
+}
+
+void bsp_console_tx_dma_init(uint32_t nvic_prio)
+{
+    (void)nvic_prio;
+}
+
+void bsp_console_tx_dma_start(const void *buf, size_t len)
+{
+    bsp_console_write(buf, len);
+    bsp_console_tx_done_callback();
+}
+
+/* ---- Pamięć zewnętrzna i DMA2D: w QEMU brak ------------------------------ */
+
+void *bsp_ext_ram(size_t *size)
+{
+    *size = 0;
+    return NULL;
+}
+
+__attribute__((weak)) void bsp_gfx_done_callback(void)
+{
+}
+
+bool bsp_gfx_available(void)
+{
+    return false;
+}
+
+void bsp_gfx_init(uint32_t nvic_prio)
+{
+    (void)nvic_prio;
+}
+
+void bsp_gfx_fill_start(uint16_t *dst, uint16_t w, uint16_t h, uint16_t stride, uint16_t color)
+{
+    (void)dst; (void)w; (void)h; (void)stride; (void)color;
+}
+
+void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t h, uint16_t stride)
+{
+    (void)dst; (void)src; (void)w; (void)h; (void)stride;
+}
+
+bool bsp_gfx_busy(void)
+{
+    return false;
+}
+
+/* ---- I2C i dotyk: w QEMU brak --------------------------------------------- */
+
+__attribute__((weak)) void bsp_i2c_done_callback(bool ok)
+{
+    (void)ok;
+}
+
+__attribute__((weak)) void bsp_touch_int_callback(void)
+{
+}
+
+bool bsp_i2c_available(void)
+{
+    return false;
+}
+
+void bsp_i2c_init(uint32_t nvic_prio)
+{
+    (void)nvic_prio;
+}
+
+void bsp_i2c_start(uint8_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen)
+{
+    (void)addr; (void)w; (void)wlen; (void)r; (void)rlen;
+}
+
+bool bsp_i2c_busy(void)
+{
+    return false;
+}
+
+bool bsp_touch_int_active(void)
+{
+    return false;
+}

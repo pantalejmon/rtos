@@ -345,7 +345,7 @@ Każda warstwa korzysta tylko z tej pod sobą. Jądro i port pozostają bez zmia
 - [x] **Przełączanie kontekstu:** TCB, stosy, PendSV, start pierwszego zadania przez SVC, round-robin dla 2–3 zadań. *(przetestowane na płytce 2026-11-27, [docs/03](03-przelaczanie-kontekstu.md))*
 - [x] **Scheduler priorytetowy:** bitmapa gotowych zadań z instrukcją `CLZ`, `os_delay`, lista śpiących, zadanie idle z `WFI`. *(przetestowane na płytce 2026-11-27, [docs/04](04-scheduler-priorytetowy.md))*
 - [x] **Synchronizacja:** sekcje krytyczne przez `BASEPRI`, semafory, mutexy z dziedziczeniem priorytetu, kolejki. *(przetestowane na płytce 2026-11-27, [docs/05](05-synchronizacja.md))*
-- [ ] **Sterowniki pod RTOS-em:** UART z DMA, SDRAM, ekran (LTDC + DMA2D), dotyk.
+- [x] **Sterowniki pod RTOS-em:** UART z DMA, SDRAM, ekran (LTDC + DMA2D), dotyk. *(przetestowane na płytce 2026-11-27, [docs/06](06-sterowniki.md))*
 - [ ] **Sieć:** stos lwIP na naszym jądrze.
 - [ ] **Dodatki:** MPU, wykrywanie przepełnienia stosu, tickless idle, statystyki obciążenia CPU.
 
@@ -359,4 +359,4 @@ Linux, CLion (licencja niekomercyjna), kompilator `arm-none-eabi-gcc`, OpenOCD d
 2. **[03 — Przełączanie kontekstu](03-przelaczanie-kontekstu.md):** pierwsze zadania na round-robin.
 3. **[04 — Scheduler z priorytetami i czasem](04-scheduler-priorytetowy.md).**
 4. **[05 — Synchronizacja](05-synchronizacja.md).**
-5. **06 — Sterowniki pod RTOS-em:** UART z DMA, SDRAM, DMA2D, dotyk.
+5. **[06 — Sterowniki pod RTOS-em](06-sterowniki.md):** UART z DMA, SDRAM, DMA2D, dotyk.

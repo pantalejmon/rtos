@@ -30,17 +30,23 @@ __attribute__((weak)) void console_mirror_write(const char *buf, int len)
     (void)len;
 }
 
+/* Domyślne wyjście: znak po znaku, procesor czeka na każdy (ok. 87 µs przy 115200). */
+__attribute__((weak)) void console_output_write(const char *buf, int len)
+{
+    for (int i = 0; i < len; i++) {
+        if (buf[i] == '\n')
+            bsp_console_putc('\r');     /* terminale oczekują CRLF */
+        bsp_console_putc(buf[i]);
+    }
+}
+
 int _write(int fd, const char *buf, int len)
 {
     if (fd != 1 && fd != 2) {
         errno = EBADF;
         return -1;
     }
-    for (int i = 0; i < len; i++) {
-        if (buf[i] == '\n')
-            bsp_console_putc('\r');     /* terminale oczekują CRLF */
-        bsp_console_putc(buf[i]);
-    }
+    console_output_write(buf, len);
     console_mirror_write(buf, len);
     return len;
 }

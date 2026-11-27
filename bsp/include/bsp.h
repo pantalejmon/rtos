@@ -36,6 +36,19 @@ int  bsp_console_getc(void);   /* zwraca bajt albo -1, gdy nic nie przyszło; ni
  * W PRZERWANIU: z API RTOS-a wolno w nich tylko os_sem_give / os_queue_send_isr,
  * a priorytet przerwania (nvic_prio) musi być >= PORT_MAX_SYSCALL_PRIO (port.h). */
 
+/* Pamięć dla buforów DMA i innych układów (LTDC, DMA2D): poza DTCM, wyrównana
+ * do linii cache (32 B). Sekcja .sram w linker scripcie płytki.
+ *   static uint8_t buf[256] BSP_DMA_MEM; */
+#define BSP_DMA_MEM __attribute__((section(".sram"), aligned(32)))
+
+/* Wysyłanie przez DMA (docs/06): bsp_console_tx_dma_start() zleca transfer
+ * i od razu wraca; koniec zgłasza bsp_console_tx_done_callback() w przerwaniu.
+ * Bufor musi być w BSP_DMA_MEM i nie wolno go zmieniać do końca transferu.
+ * Płytki bez DMA (QEMU) wysyłają od razu i wołają callback przed powrotem. */
+void bsp_console_tx_dma_init(uint32_t nvic_prio);
+void bsp_console_tx_dma_start(const void *buf, size_t len);
+void bsp_console_tx_done_callback(void);
+
 /* Każdy odebrany bajt konsoli trafia do bsp_console_rx_callback(). Od tej chwili
  * nie używaj bsp_console_getc() — bajty zabiera przerwanie. */
 void bsp_console_rx_irq_enable(uint32_t nvic_prio);
@@ -48,35 +61,58 @@ bool bsp_button_irq_enable(uint32_t nvic_prio);
 void bsp_button_callback(void);
 bool bsp_button_pressed(void);
 
+/* Dokąd _write() (printf) wysyła tekst. Słaba wersja w syscalls.c pisze na
+ * UART znak po znaku (odpytywanie); sterownik konsoli z DMA ją zastępuje
+ * (drivers/console.c, docs/06). */
+void console_output_write(const char *buf, int len);
+
+/* ---- I2C (magistrala dotyku) i linia przerwania dotyku (docs/06) ---------
+ * bsp_i2c_start: transakcja „zapisz w[], potem odczytaj r[]” w przerwaniach;
+ * koniec → bsp_i2c_done_callback(ok) w przerwaniu. addr: 7-bitowy.
+ * Bufory muszą istnieć do końca transakcji. Wołać przez drivers/i2c.c. */
+bool bsp_i2c_available(void);
+void bsp_i2c_init(uint32_t nvic_prio);
+void bsp_i2c_start(uint8_t addr, const uint8_t *w, uint32_t wlen, uint8_t *r, uint32_t rlen);
+bool bsp_i2c_busy(void);
+void bsp_i2c_done_callback(bool ok);
+void bsp_touch_int_callback(void);      /* zbocze na linii INT kontrolera dotyku */
+bool bsp_touch_int_active(void);
+
 /* Kopia wszystkiego, co printf wysyła na konsolę. Słaba funkcja w syscalls.c
  * nic nie robi; aplikacja może ją nadpisać (app/lcd_console.c → ekran). */
 void console_mirror_write(const char *buf, int len);
 
 /* ---- Wyświetlacz (opcjonalny) ------------------------------------------- */
 
-/* Paleta: piksel w buforze ramki to numer koloru (1 bajt), nie sam kolor. */
-enum {
-    BSP_COLOR_BLACK,
-    BSP_COLOR_GRAY,
-    BSP_COLOR_WHITE,
-    BSP_COLOR_GREEN,
-    BSP_COLOR_YELLOW,
-    BSP_COLOR_RED,
-    BSP_COLOR_CYAN,
-    BSP_COLOR_BLUE,
-};
+/* Kolor RGB565: 5 bitów czerwieni, 6 zieleni, 5 niebieskiego (docs/06, rozdz. 3). */
+#define BSP_RGB(r, g, b) \
+    ((uint16_t)((((r) & 0xF8u) << 8) | (((g) & 0xFCu) << 3) | ((b) >> 3)))
 
 typedef struct {
-    uint8_t  *fb;               /* bufor ramki: width × height bajtów, wiersz po wierszu */
+    uint16_t *fb;               /* bufor ramki RGB565: width × height pikseli, wiersz po wierszu */
     uint16_t  width;
     uint16_t  height;
 } bsp_display_t;
 
-/* Włącza wyświetlacz i wypełnia *disp. false = płytka nie ma ekranu (QEMU). */
+/* Włącza SDRAM i wyświetlacz, wypełnia *disp. false = brak ekranu (QEMU) albo
+ * SDRAM nie przeszła testu. */
 bool bsp_display_init(bsp_display_t *disp);
 
-/* Po zapisie do bufora ramki: wypchnij zmienione bajty z D-cache do RAM-u,
- * żeby kontroler wyświetlacza je zobaczył (docs/03a, rozdz. 4). */
+/* Po zapisie procesora do bufora ramki, przed DMA2D/LTDC: upewnij się, że dane
+ * są w pamięci (bariera; przy buforze w keszowalnym RAM-ie — clean D-cache). */
 void bsp_display_flush(const void *addr, size_t len);
+
+/* Wolna pamięć zewnętrzna (SDRAM za buforem ramki). NULL = brak. */
+void *bsp_ext_ram(size_t *size);
+
+/* ---- Akcelerator 2D (DMA2D na F746) — wołać przez drivers/display.c ------
+ * *_start zleca operację i wraca od razu; koniec → bsp_gfx_done_callback()
+ * w przerwaniu. Prostokąt: w × h pikseli, stride = szerokość całego bufora. */
+bool bsp_gfx_available(void);
+void bsp_gfx_init(uint32_t nvic_prio);
+void bsp_gfx_fill_start(uint16_t *dst, uint16_t w, uint16_t h, uint16_t stride, uint16_t color);
+void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t h, uint16_t stride);
+bool bsp_gfx_busy(void);
+void bsp_gfx_done_callback(void);
 
 #endif /* BSP_H */

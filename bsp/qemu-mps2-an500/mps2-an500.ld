@@ -20,3 +20,16 @@ _Min_Heap_Size   = 0x2000;
 _Main_Stack_Size = 0x1000;
 
 INCLUDE sections.ld
+
+/* Bufory oznaczone BSP_DMA_MEM (na F746 idą do SRAM1). QEMU nie ma cache ani
+ * DTCM, więc wystarczy zwykły RAM. */
+SECTIONS
+{
+    .sram (NOLOAD) :
+    {
+        . = ALIGN(32);
+        *(.sram)
+        *(.sram*)
+        . = ALIGN(32);
+    } > RAM
+}

@@ -17,6 +17,7 @@
 #ifndef OS_H
 #define OS_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "os_config.h"
@@ -99,6 +100,10 @@ int os_task_create(tcb_t *tcb, const char *name, os_task_fn fn, void *arg,
  * Nie wraca — od tej chwili rządzi scheduler, a stos main() zostaje oddany
  * przerwaniom. */
 void os_start(void) __attribute__((noreturn));
+
+/* true = scheduler działa (po os_start). Przed nim nie ma czego uśpić, więc
+ * sterowniki pracują wtedy bez czekania na semaforach (docs/06). */
+bool os_is_running(void);
 
 /* Oddaj procesor następnemu gotowemu zadaniu o TYM SAMYM priorytecie.
  * Zadaniom o niższym priorytecie nic nie oddaje — do tego służy os_delay(). */

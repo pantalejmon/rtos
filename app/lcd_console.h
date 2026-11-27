@@ -10,6 +10,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 bool lcd_console_init(void);
 void lcd_console_write(const char *buf, size_t len);
@@ -23,5 +24,8 @@ void lcd_console_clear_below(void);
 /* true (domyślnie): printf pisze też na ekran. false: ekran tylko przez
  * lcd_console_write() — np. gdy ekran to pulpit, a UART to konsola (docs/05). */
 void lcd_console_mirror(bool on);
+
+/* Kwadracik 9×9 pikseli w kolorze RGB565 (np. ślad palca na ekranie dotykowym). */
+void lcd_console_dot(uint16_t x, uint16_t y, uint16_t color);
 
 #endif /* LCD_CONSOLE_H */

@@ -469,6 +469,11 @@ uint32_t os_task_stack_unused(const tcb_t *tcb)
     return n;
 }
 
+bool os_is_running(void)
+{
+    return os_current_tcb != NULL;
+}
+
 uint32_t os_context_switches(void)
 {
     return switch_count;

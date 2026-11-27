@@ -38,4 +38,5 @@ add_compile_options(
 add_subdirectory(bsp)
 add_subdirectory(port/cortex-m7)
 add_subdirectory(kernel)
+add_subdirectory(drivers)
 add_subdirectory(app)

@@ -8,7 +8,7 @@ target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x
 
 # Każda biblioteka OBJECT musi być wymieniona wprost: zależność przechodnia
 # (kernel → port) przekazuje tylko nagłówki, a nie pliki .o.
-target_link_libraries(rtos PRIVATE kernel port bsp)
+target_link_libraries(rtos PRIVATE drivers kernel port bsp)
 
 target_link_options(rtos PRIVATE
     -T${RTOS_LINKER_SCRIPT}
