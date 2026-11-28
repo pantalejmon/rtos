@@ -16,6 +16,7 @@
 #include "display.h"
 #include "font6x12.h"
 #include "lcd_console.h"
+#include "syslog.h"
 
 /* Górny wiersz glifu jest pusty we wszystkich znakach ASCII oprócz '`' — pomijamy
  * go. Wiersz tekstu ma wtedy 11 px i na 272 px mieszczą się 24 wiersze zamiast 22. */
@@ -239,8 +240,10 @@ void lcd_console_clear_below(void)
 }
 
 /* Podpięcie pod printf: zastępuje słabą funkcję z bsp/common/syscalls.c. */
+/* Mocna wersja słabej funkcji z bsp/common/syscalls.c: printf trafia tu po UART-cie. */
 void console_mirror_write(const char *buf, int len)
 {
+    syslog_write(buf, (size_t)len);     /* dziennik systemu: aplikacja Dziennik (docs/08) */
     if (mirror)
         lcd_console_write(buf, (size_t)len);
 }

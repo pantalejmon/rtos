@@ -40,6 +40,7 @@
 #include "i2c.h"
 #include "lcd_console.h"
 #include "net.h"
+#include "syslog.h"
 #include "os.h"
 #include "port.h"
 #include "touch.h"
@@ -554,6 +555,8 @@ static size_t www_page(char *buf, size_t cap)
 
 static void handle_line(const char *line, uint32_t chars)
 {
+    if (line[0] != '\0')
+        syslog_input(line);             /* w Dzienniku widać, jaka komenda dała ten wynik */
     con_lock();
     snprintf(last_line, sizeof last_line, "%.47s", line);   /* celowo obcięte do bufora */
     if (strcmp(line, "help") == 0)
@@ -566,8 +569,13 @@ static void handle_line(const char *line, uint32_t chars)
                "  memtest  zapisz i sprawdz wolna SDRAM (bez sterty GUI)\n"
                "  i2cscan  ktore adresy odpowiadaja na magistrali I2C\n"
                "  net    stan sieci: adres IP, lacze, liczniki ramek\n"
-               "  tab N  pokaz zakladke N na ekranie (0 Start ... 5 Ustawienia)\n"
+               "  home   pulpit (to samo robi przycisk B1)\n"
+               "  menu   menu aplikacji\n"
+               "  wstecz  jak przycisk <: tam, skad otwarto aplikacje\n"
+               "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie\n"
+               "  tab N  Monitor, zakladka N: 0 Przeglad, 1 Zadania, 2 Wykresy, 3 Oscyloskop, 4 Siec\n"
                "  nagraj  oscyloskop: nagraj 480-800 ms najblizszej sekundy\n"
+               "  gra    Rozszczepienie: pokaz, komputer gra sam ze soba\n"
                "  sredni N  zadanie sredni liczy N ms na sekunde (0-800; inwersja)\n"
                "  dziedziczenie 0|1  wylacz / wlacz dziedziczenie priorytetu\n"
                "  help   ta pomoc\n"
@@ -604,13 +612,39 @@ static void handle_line(const char *line, uint32_t chars)
     else if (strncmp(line, "tab ", 4) == 0 && line[4] >= '0' && line[4] <= '9')
     {
         ui_show_tab((unsigned)(line[4] - '0'));
-        printf("ekran: zakladka %c\n", line[4]);
+        printf("ekran: Monitor, zakladka %c\n", line[4]);
+    }
+    else if (strncmp(line, "app ", 4) == 0 && line[4] >= '0' && line[4] <= '9')
+    {
+        ui_show_app((unsigned)(line[4] - '0'));
+        printf("ekran: aplikacja %c\n", line[4]);
+    }
+    else if (strcmp(line, "home") == 0)
+    {
+        ui_show_home();
+        printf("ekran: pulpit\n");
+    }
+    else if (strcmp(line, "wstecz") == 0)
+    {
+        ui_show_back();
+        printf("ekran: wstecz\n");
+    }
+    else if (strcmp(line, "menu") == 0)
+    {
+        ui_show_menu();
+        printf("ekran: menu aplikacji\n");
     }
     else if (strcmp(line, "nagraj") == 0)
     {
         ui_show_tab(3);
         ui_scope_record();
         printf("oscyloskop: nagrywam\n");
+    }
+    else if (strcmp(line, "gra") == 0)
+    {
+        ui_show_app(UI_APP_GAME);
+        ui_game_demo();
+        printf("gra: pokaz (komputer kontra komputer)\n");
     }
     else if (strncmp(line, "sredni ", 7) == 0)
     {
@@ -695,6 +729,7 @@ static void button_task(void *arg)
         while (os_sem_take(&button_sem, 0) == OS_OK)
             button_bounces++;
 
+        ui_show_home();                 /* B1 = „home” jak w telefonie */
         con_lock();
         printf("przycisk: nacisniecie nr %lu\n", (unsigned long)button_presses);
         con_unlock();

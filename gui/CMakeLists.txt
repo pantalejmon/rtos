@@ -8,6 +8,7 @@ file(GLOB_RECURSE LVGL_SOURCES CONFIGURE_DEPENDS ${LVGL_DIR}/src/*.c)
 
 add_library(gui OBJECT
     gui_port.c
+    gui_font_mono.c
     fonts/fonts.S
     ${LVGL_SOURCES}
 )
@@ -15,6 +16,7 @@ target_include_directories(gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${LVGL_DIR}
 )
+target_include_directories(gui PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x12)   # glify 6×12
 target_compile_definitions(gui PUBLIC LV_CONF_INCLUDE_SIMPLE)
 target_link_libraries(gui PUBLIC drivers kernel bsp m)     # m: sqrtf, floorf… (Tiny TTF)
 

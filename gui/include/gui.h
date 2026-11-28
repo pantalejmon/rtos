@@ -30,6 +30,10 @@ void gui_init(const bsp_display_t *disp, gui_touch_fn touch, void *heap, size_t 
  * przy pierwszym użyciu). Ikony LV_SYMBOL_* — z wbudowanej czcionki zapasowej. */
 const lv_font_t *gui_font(int32_t px);
 
+/* Czcionka o stałej szerokości 6 × 12 px (ASCII, z konsoli LCD) — terminal
+ * w Dzienniku: kolumny tabel zostają równo. Reszta znaków z gui_font(12). */
+const lv_font_t *gui_font_mono(void);
+
 /* Statystyki portu: ile razy i jak długo kopiowaliśmy na ekran. */
 typedef struct {
     uint32_t flushes;           /* fragmentów skopiowanych przez DMA2D */

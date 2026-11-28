@@ -148,7 +148,9 @@ typedef struct {
     lv_font_t *font;
 } font_slot_t;
 
-static font_slot_t fonts[6];
+/* Każdy rozmiar to osobna czcionka z własną pamięcią podręczną liter (~kilkadziesiąt KB
+ * w stercie LVGL). Interfejs używa 8 rozmiarów (12–56 px); zapas na kolejne. */
+static font_slot_t fonts[12];
 
 const lv_font_t *gui_font(int32_t px)
 {
@@ -173,7 +175,10 @@ const lv_font_t *gui_font(int32_t px)
         fonts[i].font = f;
         return f;
     }
-    return LV_FONT_DEFAULT;             /* zabrakło miejsc — rozmiar domyślny */
+    /* Zabrakło miejsc: rozmiar domyślny. Po cichu wyglądałoby to jak błąd
+     * w układzie ekranu (napis nagle mały) — więc mówimy o tym głośno. */
+    LV_LOG_WARN("gui_font: brak miejsca na rozmiar %d px (powieksz fonts[])", (int)px);
+    return LV_FONT_DEFAULT;
 }
 
 void gui_assert_failed(const char *file, int line)

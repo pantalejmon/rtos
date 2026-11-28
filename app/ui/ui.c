@@ -1,17 +1,30 @@
 /*
- * ui.c — szkielet interfejsu: pasek stanu, zakładki, pętla zadania gui (docs/08).
+ * ui.c — powłoka interfejsu: pasek stanu, ekrany aplikacji, nawigacja, pętla zadania gui (docs/08).
+ *
+ * Układ jak w telefonie: pulpit z widżetami i dokiem, menu z siatką aplikacji,
+ * aplikacje na pełnym ekranie (rysunek pulpitu i menu: ui_launcher.c).
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ JJ OS   ● 10.0.0.156        CPU 26%  01:23:45 │  pasek stanu (28 px)
+ *   │ 01:23:45                  ● 10.0.0.156 CPU 9%│  pasek stanu (28 px, lv_layer_top)
  *   ├──────────────────────────────────────────────┤
- *   │                 treść zakładki                │  200 px
- *   ├───────┬───────┬───────┬──────┬───────┬───────┤
- *   │ Start │Zadania│Wykresy│ Oscyl│ Sieć  │Ustaw. │  pasek zakładek (44 px)
- *   └───────┴───────┴───────┴──────┴───────┴───────┘
+ *   │ ╭ JJ OS ─────────╮ ╭ CPU ─╮ ╭ Sieć ─╮        │
+ *   │ │ 01:23:45       │ │  9%  │ │ 10.0. │        │  pulpit: widżety
+ *   │ ╰────────────────╯ ╰──────╯ ╰───────╯        │
+ *   │       ╭ [▂▅] [>_] [⠿] [●●] [≡] ╮             │  dok: ulubione + menu ⠿
+ *   └──────────────────────────────────────────────┘
  *
- * Pętla zadania gui:  lv_timer_handler() → śpij tyle, ile LVGL każe (≤ 30 ms).
- * LVGL rysuje tylko to, co się zmieniło. Gdy nic się nie dzieje, zadanie
- * gui prawie nie zużywa procesora.
+ *   Dotknięcie ikony → ekran aplikacji wjeżdża od dołu. U góry ma pasek
+ *   „‹ tytuł” (36 px); ‹ wraca tam, skąd aplikację otwarto (pulpit albo
+ *   menu), a przycisk B1 na płytce zawsze na pulpit.
+ *
+ * Wszystkie ekrany powstają raz, przy starcie, i czekają w pamięci (sterta
+ * LVGL ma 2 MB). Ukryty ekran nic nie kosztuje: LVGL rysuje tylko aktywny,
+ * a zmiana etykiety na niewidocznym ekranie niczego nie unieważnia.
+ *
+ * Pasek stanu leży na warstwie lv_layer_top — nad każdym ekranem — więc nie
+ * znika, kiedy w trakcie animacji przesuwają się ekrany pod nim.
+ *
+ * Pętla zadania gui:  lv_timer_handler() → śpij tyle, ile LVGL każe (≤ 10 ms).
  */
 #include "ui.h"
 
@@ -22,16 +35,27 @@
 #include "os.h"
 #include "ui_internal.h"
 
+#define OPEN_ANIM_MS  220u              /* aplikacja wjeżdża od dołu */
+#define CLOSE_ANIM_MS 200u              /* … i zjeżdża w dół, odsłaniając ekran główny */
+
 bool     ui_dark = true;
 uint32_t ui_screen_off_s = 60;
 uint32_t ui_fps, ui_render_permille;      /* klatki/s i ile czasu procesora zjada rysowanie (‰) */
 
 static app_snapshot_t snap;
 static uint32_t       last_time_s = UINT32_MAX;
-static lv_obj_t      *tabview;
-static lv_obj_t      *st_ip, *st_cpu, *st_time;
+static lv_obj_t      *scr_home, *scr_menu, *scr_app[UI_APP_COUNT];
+static int            current = UI_HOME;   /* aktywny ekran: ui_app_t, UI_HOME albo UI_MENU */
+static int            back_to[UI_APP_COUNT];   /* skąd otwarto aplikację: tam wraca „‹” */
+static lv_obj_t      *status_bar, *st_time, *st_ip, *st_cpu;
 static bool           screen_off, wake_pending;
-static volatile int   tab_request = -1;    /* z innego zadania: ui_show_tab() */
+
+/* Prośby z innych zadań (konsola, przycisk B1). Zapis 32 bitów jest atomowy;
+ * wykonuje je zadanie gui w swojej pętli — tylko ono dotyka LVGL. */
+#define NAV_NONE      (-100)
+#define NAV_BACK      (-50)
+#define NAV_TAB_BASE  100                  /* 100 + N = Monitor, zakładka N */
+static volatile int nav_request = NAV_NONE;
 
 /* ---- Pomocnicze --------------------------------------------------------------- */
 
@@ -122,27 +146,46 @@ uint32_t ui_cpu_permille(const app_snapshot_t *s)
     return idle->permille >= 1000u ? 0u : 1000u - idle->permille;
 }
 
+const char *ui_app_name(int app)
+{
+    switch (app)
+    {
+    case UI_APP_MONITOR:  return "Monitor systemu";
+    case UI_APP_LOG:      return "Dziennik systemu";
+    case UI_APP_GAME:     return "Rozszczepienie";
+    case UI_APP_SETTINGS: return "Ustawienia";
+    case UI_APP_ABOUT:    return "O systemie";
+    default:              return OS_NAME;
+    }
+}
+
 /* ---- Pasek stanu ------------------------------------------------------------- */
 
-static void status_bar_create(lv_obj_t *scr)
+static void status_bar_create(void)
 {
-    lv_obj_t *bar = lv_obj_create(scr);
-    lv_obj_remove_style_all(bar);
-    lv_obj_set_size(bar, LV_PCT(100), 28);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(bar, ui_dark ? lv_color_hex(0x101418) : lv_color_hex(0xdfe6ea), 0);
-    lv_obj_set_style_pad_hor(bar, 10, 0);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(bar, 12, 0);
-    lv_obj_set_scrollable(bar, false);
+    status_bar = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(status_bar);
+    lv_obj_set_size(status_bar, LV_PCT(100), UI_STATUS_H);
+    lv_obj_set_style_bg_color(status_bar, ui_dark ? lv_color_hex(0x101418) : lv_color_hex(0xdfe6ea), 0);
+    lv_obj_set_style_text_color(status_bar, ui_dark ? lv_color_hex(0xe0e6ea) : lv_color_hex(0x263238), 0);
+    lv_obj_set_style_pad_hor(status_bar, 12, 0);
+    lv_obj_set_flex_flow(status_bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(status_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(status_bar, 12, 0);
+    lv_obj_set_scrollable(status_bar, false);
+    /* Nie łapie dotyku: kliknięcie w pasek trafia w ekran pod nim. */
+    lv_obj_set_clickable(status_bar, false);
 
-    lv_obj_t *t = ui_label(bar, 16, OS_NAME);
-    lv_obj_set_style_text_color(t, UI_C_ACCENT, 0);
-    st_ip = ui_label(bar, 14, LV_SYMBOL_WIFI " ...");
-    lv_obj_set_flex_grow(st_ip, 1);          /* rozpycha: reszta ląduje po prawej */
-    st_cpu = ui_label(bar, 14, "CPU -");
-    st_time = ui_label(bar, 14, "00:00:00");
+    st_time = ui_label(status_bar, 14, "00:00:00");
+    lv_obj_set_flex_grow(st_time, 1);        /* rozpycha: reszta ląduje po prawej */
+    st_ip = ui_label(status_bar, 14, "");
+    st_cpu = ui_label(status_bar, 14, "CPU -");
+}
+
+/* Na pulpicie i w menu pasek jest przezroczysty — widać tapetę. */
+static void status_bar_style(void)
+{
+    lv_obj_set_style_bg_opa(status_bar, current < 0 ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
 }
 
 static void status_bar_update(const app_snapshot_t *s)
@@ -151,7 +194,7 @@ static void status_bar_update(const app_snapshot_t *s)
     if (!n->hw)
         lv_label_set_text(st_ip, "bez sieci");
     else if (!n->link)
-        lv_label_set_text(st_ip, LV_SYMBOL_CLOSE " kabel odłączony");
+        lv_label_set_text(st_ip, LV_SYMBOL_CLOSE " kabel");
     else if (n->ip[0] == 0u)
         lv_label_set_text(st_ip, LV_SYMBOL_REFRESH " DHCP...");
     else
@@ -160,77 +203,162 @@ static void status_bar_update(const app_snapshot_t *s)
 
     uint32_t cpu = ui_cpu_permille(s);
     lv_label_set_text_fmt(st_cpu, "CPU %lu%%", (unsigned long)((cpu + 5u) / 10u));
+    lv_obj_set_style_text_color(st_cpu, cpu >= 800u ? UI_C_EXIT : cpu >= 500u ? UI_C_READY : UI_C_SLEEP, 0);
+
     uint32_t t = s->time_s;
     lv_label_set_text_fmt(st_time, "%02lu:%02lu:%02lu", (unsigned long)(t / 3600u),
                           (unsigned long)(t / 60u % 60u), (unsigned long)(t % 60u));
 }
 
+/* ---- Ekrany aplikacji ----------------------------------------------------------- */
+
+lv_obj_t *ui_screen_base(void)
+{
+    lv_obj_t *scr = lv_obj_create(NULL);
+    lv_obj_set_style_pad_all(scr, 0, 0);
+    lv_obj_set_style_pad_top(scr, UI_STATUS_H, 0);   /* miejsce pod paskiem stanu */
+    lv_obj_set_scrollable(scr, false);
+    return scr;
+}
+
+static void back_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_back();
+}
+
+lv_obj_t *ui_back_button(lv_obj_t *parent)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_set_size(b, 40, 30);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_20, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b, UI_C_ACCENT, LV_STATE_PRESSED);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_set_style_text_color(b, UI_C_ACCENT, 0);
+    lv_obj_add_event_cb(b, back_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *l = lv_label_create(b);
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);   /* symbole: tylko 14 i 20 px */
+    lv_label_set_text(l, LV_SYMBOL_LEFT);
+    lv_obj_center(l);
+    return b;
+}
+
+lv_obj_t *ui_app_screen(const char *title, lv_obj_t **content)
+{
+    lv_obj_t *scr = ui_screen_base();
+
+    lv_obj_t *head = lv_obj_create(scr);
+    lv_obj_remove_style_all(head);
+    lv_obj_set_size(head, LV_PCT(100), UI_HEADER_H);
+    lv_obj_set_style_bg_opa(head, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(head, ui_dark ? lv_color_hex(0x182026) : lv_color_hex(0xeef2f4), 0);
+    lv_obj_set_scrollable(head, false);
+    lv_obj_t *back = ui_back_button(head);
+    lv_obj_align(back, LV_ALIGN_LEFT_MID, 4, 0);
+    lv_obj_t *t = ui_label(head, 16, title);
+    lv_obj_align(t, LV_ALIGN_LEFT_MID, 50, 0);
+
+    lv_obj_t *c = lv_obj_create(scr);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, LV_PCT(100), UI_CONTENT_H);
+    lv_obj_set_pos(c, 0, UI_HEADER_H);
+    lv_obj_set_style_pad_all(c, 8, 0);
+    lv_obj_set_scrollable(c, false);
+    *content = c;
+    return scr;
+}
+
+static lv_obj_t *app_screen_create(int app)
+{
+    if (app == UI_APP_MONITOR)
+        return ui_monitor_create(0);        /* własny układ: zakładki zamiast tytułu */
+    if (app == UI_APP_LOG)
+        return ui_log_create();             /* własne przyciski w pasku */
+
+    lv_obj_t *content;
+    lv_obj_t *scr = ui_app_screen(ui_app_name(app), &content);
+    if (app == UI_APP_GAME)
+        ui_game_create(content);
+    else if (app == UI_APP_SETTINGS)
+        ui_settings_create(content);
+    else
+        ui_about_create(content);
+    return scr;
+}
+
+static lv_obj_t *screen_of(int app)
+{
+    return app == UI_HOME ? scr_home : app == UI_MENU ? scr_menu : scr_app[app];
+}
+
+/*
+ * Animacje jak w telefonie: coś „nowego” (menu, aplikacja) wjeżdża od dołu
+ * nad bieżący ekran, a przy powrocie bieżący ekran zjeżdża w dół i odsłania
+ * ten pod spodem.
+ */
+void ui_open(int app)
+{
+    if (app < UI_MENU || app >= UI_APP_COUNT || app == current)
+        return;
+    bool closing = app == UI_HOME || (app == UI_MENU && current >= 0);
+    if (app >= 0)
+        back_to[app] = current >= 0 ? UI_HOME : current;   /* z aplikacji do aplikacji: „‹” na pulpit */
+    lv_screen_load_anim(screen_of(app), closing ? LV_SCREEN_LOAD_ANIM_OUT_BOTTOM : LV_SCREEN_LOAD_ANIM_OVER_TOP,
+                        closing ? CLOSE_ANIM_MS : OPEN_ANIM_MS, 0, false);
+    current = app;
+    status_bar_style();
+}
+
+void ui_back(void)
+{
+    ui_open(current >= 0 ? back_to[current] : UI_HOME);
+}
+
 /* ---- Budowa całości ---------------------------------------------------------- */
 
-/* fade_ms > 0: nowy ekran wyłania się płynnie (po ekranie startowym). */
-static void build_ex(uint32_t active_tab, uint32_t fade_ms)
+/* Tworzy wszystkie ekrany i pokazuje `show`. fade_ms > 0: ekran wyłania się
+ * płynnie z poprzedniego (ekranu startowego — LVGL sam go potem usunie). */
+static void build_all(int show, unsigned monitor_tab, uint32_t fade_ms)
 {
     lv_display_t *d = lv_display_get_default();
     lv_theme_t *th = lv_theme_default_init(d, UI_C_ACCENT, lv_palette_main(LV_PALETTE_ORANGE),
                                            ui_dark, gui_font(14));
     lv_display_set_theme(d, th);
 
-    lv_obj_t *old = lv_screen_active();
-    lv_obj_t *scr = lv_obj_create(NULL);
-    lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(scr, 0, 0);
-    lv_obj_set_style_pad_row(scr, 0, 0);
-    lv_obj_set_scrollable(scr, false);
+    /* Stare ekrany usuwamy dopiero, gdy nowe są gotowe i jeden z nich jest
+     * aktywny — aktywnego ekranu nie wolno usunąć. */
+    lv_obj_t *old_home = scr_home, *old_menu = scr_menu, *old_app[UI_APP_COUNT];
+    memcpy(old_app, scr_app, sizeof old_app);
+    if (status_bar != NULL)
+        lv_obj_delete(status_bar);
 
-    status_bar_create(scr);
+    scr_home = ui_desktop_create();
+    scr_menu = ui_menu_create();
+    for (int a = 0; a < UI_APP_COUNT; a++)
+        scr_app[a] = app_screen_create(a);
+    ui_monitor_show_tab(monitor_tab);
+    status_bar_create();
 
-    tabview = lv_tabview_create(scr);
-    lv_obj_set_width(tabview, LV_PCT(100));
-    lv_obj_set_flex_grow(tabview, 1);
-    lv_tabview_set_tab_bar_position(tabview, LV_DIR_BOTTOM);
-    lv_tabview_set_tab_bar_size(tabview, 44);
-    lv_obj_t *tab_bar = lv_tabview_get_tab_bar(tabview);
-    lv_obj_set_style_text_font(tab_bar, gui_font(12), 0);
-    /* Ikona i podpis to dwie linie jednej etykiety: wyśrodkuj obie (domyślnie
-     * do lewej — ikona „uciekała” w bok względem podpisu). */
-    lv_obj_set_style_text_align(tab_bar, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_line_space(tab_bar, 2, 0);
-    /* Przewijanie zakładek palcem wyłączone: kolidowałoby z suwakami i listą. */
-    lv_obj_set_scrollable(lv_tabview_get_content(tabview), false);
-
-    static const struct {
-        const char *name;
-        void (*create)(lv_obj_t *);
-    } tabs[] = {
-        { LV_SYMBOL_HOME     "\nStart",      ui_home_create },
-        { LV_SYMBOL_LIST     "\nZadania",    ui_tasks_create },
-        { LV_SYMBOL_IMAGE    "\nWykresy",    ui_charts_create },
-        { LV_SYMBOL_EYE_OPEN "\nOscyloskop", ui_scope_create },
-        { LV_SYMBOL_WIFI     "\nSieć",       ui_net_create },
-        { LV_SYMBOL_SETTINGS "\nUstawienia", ui_settings_create },
-    };
-    for (unsigned i = 0; i < sizeof tabs / sizeof tabs[0]; i++)
-    {
-        lv_obj_t *tab = lv_tabview_add_tab(tabview, tabs[i].name);
-        lv_obj_set_style_pad_all(tab, 8, 0);
-        tabs[i].create(tab);
-    }
-    lv_tabview_set_active(tabview, active_tab, LV_ANIM_OFF);
-
+    for (int a = 0; a < UI_APP_COUNT; a++)
+        if (back_to[a] >= 0)
+            back_to[a] = UI_HOME;           /* zero w tablicy znaczyłoby „wróć do Monitora” */
+    current = show;
+    lv_obj_t *scr = screen_of(show);
     if (fade_ms > 0u)
-        lv_screen_load_anim(scr, LV_SCREEN_LOAD_ANIM_FADE_IN, fade_ms, 0, true);   /* stary usunie sam */
+        lv_screen_load_anim(scr, LV_SCREEN_LOAD_ANIM_FADE_IN, fade_ms, 0, true);
     else
-    {
         lv_screen_load(scr);
-        if (old != NULL)
-            lv_obj_delete(old);
-    }
-    last_time_s = UINT32_MAX;               /* wypełnij nowe kontrolki od razu */
-}
+    status_bar_style();
 
-static void build(uint32_t active_tab)
-{
-    build_ex(active_tab, 0);
+    if (old_home != NULL)
+        lv_obj_delete(old_home);
+    if (old_menu != NULL)
+        lv_obj_delete(old_menu);
+    for (int a = 0; a < UI_APP_COUNT; a++)
+        if (old_app[a] != NULL)
+            lv_obj_delete(old_app[a]);
+    last_time_s = UINT32_MAX;               /* wypełnij nowe kontrolki od razu */
 }
 
 /* ---- Ekran startowy -------------------------------------------------------------- */
@@ -239,7 +367,7 @@ static void build(uint32_t active_tab)
  * Zamiast białego ekranu po resecie (docs/08): podświetlenie jest zgaszone od
  * pierwszej instrukcji (bsp_init), a zapalamy je dopiero, gdy na ekranie jest
  * logo. Pasek „ładuje się” przez ~1,5 s — w tym czasie sieć bierze adres z DHCP,
- * a my w tle budujemy pulpit.
+ * a my w tle budujemy ekrany.
  */
 static lv_obj_t *splash_create(void)
 {
@@ -293,7 +421,7 @@ static void splash(void)
 static void rebuild_async(void *arg)
 {
     (void)arg;
-    build(lv_tabview_get_tab_active(tabview));
+    build_all(current, ui_monitor_tab(), 0);
 }
 
 void ui_rebuild(void)
@@ -314,15 +442,21 @@ static void update_timer_cb(lv_timer_t *t)
     last_time_s = snap.time_s;
 
     status_bar_update(&snap);
-    ui_home_update(&snap);
-    ui_tasks_update(&snap);
-    ui_charts_update(&snap);
-    ui_scope_update(&snap);
-    ui_net_update(&snap);
+    ui_desktop_update(&snap);
+    ui_monitor_update(&snap);
     ui_settings_update(&snap);
+    ui_about_update(&snap);
 }
 
 /* ---- Dotyk i wygaszanie ekranu -------------------------------------------------- */
+
+static void screen_wake(void)
+{
+    if (!screen_off)
+        return;
+    screen_off = false;
+    bsp_display_backlight(true);
+}
 
 /* Gdy ekran zgaszony, pierwszy dotyk tylko go budzi — nie klika w to, co pod palcem. */
 static bool ui_touch(int32_t *x, int32_t *y)
@@ -335,8 +469,7 @@ static bool ui_touch(int32_t *x, int32_t *y)
     else if (wake_pending)
     {
         wake_pending = false;
-        screen_off = false;
-        bsp_display_backlight(true);
+        screen_wake();
         lv_display_trigger_activity(lv_display_get_default());   /* licznik bezczynności od zera */
     }
     return false;
@@ -365,9 +498,33 @@ void ui_perf(uint32_t *fps, uint32_t *render_permille)
     *render_permille = ui_render_permille;
 }
 
-void ui_show_tab(unsigned n)
+/* ---- Prośby z innych zadań ----------------------------------------------------- */
+
+void ui_show_home(void)          { nav_request = UI_HOME; }
+void ui_show_menu(void)          { nav_request = UI_MENU; }
+void ui_show_back(void)          { nav_request = NAV_BACK; }
+void ui_show_app(unsigned app)   { nav_request = app < UI_APP_COUNT ? (int)app : NAV_NONE; }
+void ui_show_tab(unsigned n)     { nav_request = NAV_TAB_BASE + (int)n; }
+
+static void nav_poll(void)
 {
-    tab_request = (int)n;               /* zapis 32 bitów: atomowy; LVGL dotknie tylko zadanie gui */
+    int req = nav_request;
+    if (req == NAV_NONE)
+        return;
+    nav_request = NAV_NONE;
+    lv_display_trigger_activity(lv_display_get_default());
+    screen_wake();
+    if (req == NAV_BACK)
+    {
+        ui_back();
+        return;
+    }
+    if (req >= NAV_TAB_BASE)
+    {
+        ui_monitor_show_tab((unsigned)(req - NAV_TAB_BASE));
+        req = UI_APP_MONITOR;
+    }
+    ui_open(req);
 }
 
 /* ---- Zadanie gui ------------------------------------------------------------------ */
@@ -381,7 +538,7 @@ void ui_task(void *arg)
     gui_init(cfg->disp, ui_touch, cfg->heap, cfg->heap_size);
     lv_log_register_print_cb(ui_log);       /* ostrzeżenia LVGL na konsolę, pod con_mutex */
     splash();
-    build_ex(0, 400);                       /* pulpit wyłania się z ekranu startowego */
+    build_all(UI_HOME, 0, 400);             /* ekran główny wyłania się z ekranu startowego */
     lv_timer_create(update_timer_cb, 200, NULL);
 
     uint32_t sec_start = os_ticks(), render_cyc = 0, frames0 = 0;
@@ -399,19 +556,7 @@ void ui_task(void *arg)
             render_cyc = 0;
             sec_start += 1000u;
         }
-        int req = tab_request;
-        if (req >= 0)
-        {
-            tab_request = -1;
-            if ((uint32_t)req < lv_tabview_get_tab_count(tabview))
-                lv_tabview_set_active(tabview, (uint32_t)req, LV_ANIM_ON);
-            lv_display_trigger_activity(lv_display_get_default());
-            if (screen_off)
-            {
-                screen_off = false;
-                bsp_display_backlight(true);
-            }
-        }
+        nav_poll();
         uint32_t c0 = os_cycles();
         uint32_t next = lv_timer_handler();     /* animacje, dotyk, rysowanie */
         render_cyc += os_cycles() - c0;

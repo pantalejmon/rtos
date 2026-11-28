@@ -1,5 +1,5 @@
 /*
- * ui_home.c — zakładka Start: najważniejsze liczby na jeden rzut oka (docs/08).
+ * ui_overview.c — Monitor systemu, zakładka Przegląd: najważniejsze liczby na jeden rzut oka (docs/08).
  *
  *   ╭────────╮   01:23:45  czas działania
  *  │  26 %  │   13 zadań · 2034 przełączeń/s
@@ -26,7 +26,7 @@ static lv_obj_t *bar_line(lv_obj_t *parent, const char *name, lv_obj_t **bar, lv
     return row;
 }
 
-void ui_home_create(lv_obj_t *tab)
+void ui_overview_create(lv_obj_t *tab)
 {
     lv_obj_set_scrollable(tab, false);
 
@@ -75,7 +75,7 @@ void ui_home_create(lv_obj_t *tab)
     lv_chart_set_all_values(chart, ser_cpu, LV_CHART_POINT_NONE);
 }
 
-void ui_home_update(const app_snapshot_t *s)
+void ui_overview_update(const app_snapshot_t *s)
 {
     uint32_t cpu = (ui_cpu_permille(s) + 5u) / 10u;
     lv_arc_set_value(arc, (int32_t)cpu);

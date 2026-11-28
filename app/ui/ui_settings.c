@@ -1,5 +1,5 @@
 /*
- * ui_settings.c — zakładka Ustawienia: zmiany w działającym systemie (docs/08).
+ * ui_settings.c — aplikacja Ustawienia: zmiany w działającym systemie (docs/08).
  *
  * Każde ustawienie działa od razu, bez restartu:
  *   dziedziczenie priorytetu  → os_mutex_set_inheritance()   (jądro)
@@ -10,7 +10,7 @@
  */
 #include "ui_internal.h"
 
-static lv_obj_t *sw_inh, *lb_mid, *lb_led, *lb_off, *perf, *sl_mid, *sl_led;
+static lv_obj_t *sw_inh, *lb_mid, *lb_led, *lb_off, *sl_mid, *sl_led;
 
 /* Wiersz: opis po lewej (dwie linie: nazwa + podpowiedź), kontrolka po prawej. */
 static lv_obj_t *setting_row(lv_obj_t *parent, const char *name, const char *hint)
@@ -92,6 +92,7 @@ void ui_settings_create(lv_obj_t *tab)
 {
     lv_obj_set_flex_flow(tab, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(tab, 6, 0);
+    lv_obj_set_scrollable(tab, true);       /* lista dłuższa niż ekran: przewijana palcem */
     lv_obj_set_scroll_dir(tab, LV_DIR_VER);
 
     lv_obj_t *r = setting_row(tab, "Dziedziczenie priorytetu", "wyłącz i zobacz inwersję w Oscyloskopie");
@@ -113,23 +114,6 @@ void ui_settings_create(lv_obj_t *tab)
         lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_add_event_cb(sw, theme_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    /* O systemie. */
-    lv_obj_t *about = lv_obj_create(tab);
-    lv_obj_set_size(about, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_pad_all(about, 8, 0);
-    lv_obj_t *t = ui_label(about, 20, OS_NAME);
-    lv_obj_set_style_text_color(t, UI_C_ACCENT, 0);
-    lv_obj_t *info = ui_label(about, 12, "");
-    lv_obj_align(info, LV_ALIGN_TOP_LEFT, 0, 28);
-    lv_label_set_text_fmt(info,
-                          "Własny RTOS na Cortex-M7 · etap 7: interfejs graficzny\n"
-                          "%s, %lu MHz · LVGL %d.%d.%d · lwIP 2.2.1\n"
-                          "zbudowano: " __DATE__ " " __TIME__,
-                          bsp_board_name(), (unsigned long)(bsp_core_clock_hz() / 1000000u),
-                          LVGL_VERSION_MAJOR, LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
-    perf = ui_label(about, 12, "");
-    lv_obj_align(perf, LV_ALIGN_TOP_LEFT, 0, 76);
-
     show_values();
 }
 
@@ -150,9 +134,4 @@ void ui_settings_update(const app_snapshot_t *s)
         lv_slider_set_value(sl_led, (int32_t)app_led_toggle_ms, LV_ANIM_OFF);
     show_values();
 
-    gui_stats_t st;
-    gui_stats(&st);
-    lv_label_set_text_fmt(perf, "GUI: %lu klatek/s, rysowanie %lu.%lu%% procesora, %lu kopii DMA2D",
-                          (unsigned long)ui_fps, (unsigned long)(ui_render_permille / 10u),
-                          (unsigned long)(ui_render_permille % 10u), (unsigned long)st.flushes);
 }
