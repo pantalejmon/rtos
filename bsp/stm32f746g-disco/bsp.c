@@ -171,6 +171,16 @@ static void lcd_dark(void)
 void bsp_init(void)
 {
     lcd_dark();                         /* przed zegarem: kilka µs po resecie */
+
+    /* Zegar rdzenia ma działać także w WFI (zadanie idle). Bez tego w uśpieniu
+     * staje licznik cykli DWT->CYCCNT, którym jądro mierzy czas zadań: idle
+     * „nie zużywa” prawie nic, a gui i reszta pokazują razem ~99% CPU (docs/04,
+     * rozdz. 7). OpenOCD ustawia ten bit przy każdym podłączeniu, a kasuje go
+     * dopiero odłączenie zasilania — bez tej linii pomiar zależałby od tego, czy
+     * od włączenia płytki był podłączony debugger. Koszt: w WFI rdzeń dostaje
+     * zegar, więc pobiera trochę więcej prądu (dla płytki na USB bez znaczenia). */
+    DBGMCU->CR |= DBGMCU_CR_DBG_SLEEP;
+
     clock_init();
     mpu_init();
     cache_init();

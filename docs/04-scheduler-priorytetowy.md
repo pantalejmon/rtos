@@ -132,6 +132,9 @@ last_switch_cycles = now;
 
 QEMU nie emuluje licznika cykli, więc tam w kolumnie CPU są kreski. Czas obsługi przerwań wlicza się zadaniu, które przerwały.
 
+> [!WARNING]
+> **Licznik cykli śpi razem z rdzeniem.** W `WFI` STM32 wyłącza zegar rdzenia, a z nim staje `DWT->CYCCNT`. Idle śpi prawie cały czas, więc jego czas by się nie liczył. Wtedy „wszystkie cykle” to tylko te, w których rdzeń nie spał, i `top` pokazuje ~99% CPU podzielone między budzące się zadania, przy idle ~0%. Zegar w uśpieniu zostawia bit `DBGMCU->CR` DBG_SLEEP. Ustawia go OpenOCD przy każdym podłączeniu (flash, `tools/screenshot.py`), a kasuje dopiero **odłączenie zasilania**, bo zwykły reset go nie zeruje. Bez tej poprawki pomiar był więc poprawny po wgraniu programu i błędny po wyjęciu i włożeniu kabla USB. Teraz `bsp_init()` ustawia ten bit sam (trochę więcej prądu w uśpieniu w zamian za uczciwy pomiar). Inne wyjście to licznik czasu na zwykłym timerze, który w uśpieniu chodzi dalej. Tak robi np. FreeRTOS w statystykach czasu działania.
+
 ## 8. Wynik na płytce
 
 ```
