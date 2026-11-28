@@ -1,7 +1,9 @@
 /*
- * main.c — etap 5: sterowniki pod RTOS-em (docs/06). Bazą jest demo etapu 4 (docs/05).
+ * main.c — etap 6: sieć (docs/07). Bazą jest demo etapów 4–5 (docs/05, docs/06).
  *
  * Zadania (większy priorytet = ważniejsze):
+ *   tcpip     8  wątek lwIP: ARP, IP, ping, DHCP, TCP (tworzy go lwIP, net/sys_arch.c)
+ *   eth       7  ramki z Ethernetu → lwIP, stan kabla (net/net.c)
  *   top       6  co sekundę zbiera statystyki i rysuje pulpit na ekranie
  *   wysoki    5  ┐ inwersja priorytetów: niski bierze mutex `zasob`, wysoki chce
  *   sredni    3  │ go chwilę później, a sredni w tym czasie liczy 200 ms. Pulpit
@@ -9,6 +11,7 @@
  *   konsola   4  odbiera bajty (sterownik console: przerwanie → kolejka), składa linie, komendy
  *   przycisk  4  czeka na semafor od przerwania przycisku B1
  *   dotyk     4  czeka na przerwanie od kontrolera dotyku, czyta pozycję przez I2C
+ *   www       4  serwer HTTP na porcie 80: ten sam pulpit w przeglądarce (app/www.c)
  *   led       2  miga LD1
  *   idle      0  (jądro)
  *
@@ -22,6 +25,7 @@
  * printf idzie przez DMA (drivers/console.c) — komenda `bench` pokazuje różnicę.
  * Ekran: bufor RGB565 w SDRAM, czyszczenie i przewijanie przez DMA2D
  * (drivers/display.c), kolory przez sekwencje ANSI — te same widać w terminalu.
+ * Sieć: adres z DHCP, potem `ping <adres>` i http://<adres>/ (komenda `net`).
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -32,18 +36,22 @@
 #include "display.h"
 #include "i2c.h"
 #include "lcd_console.h"
+#include "net.h"
 #include "os.h"
 #include "port.h"
 #include "touch.h"
+#include "www.h"
 
 #define SMALL_STACK_WORDS   256u        /* 1 KB */
 #define BIG_STACK_WORDS     512u        /* 2 KB: zadania z printf/snprintf */
 
+#define PRIO_ETH            7u          /* wątek tcpip ma 8 (TCPIP_THREAD_PRIO w lwipopts.h) */
 #define PRIO_TOP            6u
 #define PRIO_HIGH           5u
 #define PRIO_CONSOLE        4u
 #define PRIO_BUTTON         4u
 #define PRIO_TOUCH          4u
+#define PRIO_WWW            4u
 #define PRIO_MID            3u
 #define PRIO_LED            2u
 #define PRIO_LOW            1u
@@ -57,12 +65,13 @@
 
 /* ---- Zadania i obiekty ---------------------------------------------------- */
 
-static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, mid_tcb, led_tcb, low_tcb;
+static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, mid_tcb, led_tcb, low_tcb;
 
 static uint32_t top_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t console_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t button_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t touch_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
+static uint32_t www_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t high_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t mid_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t led_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
@@ -105,14 +114,29 @@ void bsp_button_callback(void)
 
 /* ---- Statystyki i pulpit --------------------------------------------------- */
 
-static tcb_t *const tasks[] = {
-    &top_tcb, &high_tcb, &console_tcb, &button_tcb, &touch_tcb, &mid_tcb, &led_tcb, &low_tcb,
-    NULL /* idle */
+static tcb_t *const app_tasks[] = {
+    &top_tcb, &high_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &mid_tcb, &led_tcb, &low_tcb,
 };
-enum { N_TASKS = sizeof tasks / sizeof tasks[0] };
+enum {
+    N_APP   = sizeof app_tasks / sizeof app_tasks[0],
+    N_NET   = 2,                        /* eth, tcpip */
+    N_TASKS = N_APP + N_NET + 1,        /* + idle */
+};
+
+/* i-ty wiersz tabeli zadań: najpierw sieć (najwyższe priorytety), potem
+ * aplikacja, na końcu idle. NULL = zadanie jeszcze nie istnieje (np. tcpip
+ * przed startem lwIP) albo nie powstanie (QEMU: brak sieci). */
+static const tcb_t *task_row(unsigned i)
+{
+    if (i < N_NET)
+        return net_task(N_NET - 1u - i);   /* tcpip (8) nad eth (7) */
+    if (i < N_NET + N_APP)
+        return app_tasks[i - N_NET];
+    return os_idle_task();
+}
 
 typedef struct {
-    const char *name;
+    const char *name;                   /* NULL = wiersz pusty (zadania nie ma) */
     uint8_t     prio;
     const char *state;
     uint32_t    permille;               /* udział w CPU w ostatniej sekundzie, ‰; UINT32_MAX = brak pomiaru */
@@ -122,6 +146,7 @@ typedef struct {
 /* Migawka z ostatniej sekundy. Pisze ją top, czyta też konsola (komenda `top`). Chroni con_mutex. */
 static row_t    snap[N_TASKS];
 static uint32_t snap_time_s, snap_switches, snap_late;
+static net_info_t snap_net;
 
 static const char *state_name(const tcb_t *t)
 {
@@ -161,20 +186,22 @@ static void outf(out_fn out, const char *fmt, ...)
 /* Rysuje pulpit przez `out` — na ekran albo na UART. Wołać z con_mutex. */
 static void render(out_fn out)
 {
-    outf(out, C_TITLE "=== rtos - etap 5: sterowniki ===                   t = %lu s" C_OFF "\n",
+    outf(out, C_TITLE "=== rtos - etap 6: siec ===                         t = %lu s" C_OFF "\n",
          (unsigned long)snap_time_s);
     outf(out, C_HEAD "%-10s %4s  %-6s %7s  %-9s %10s" C_OFF "\n",
          "zadanie", "prio", "stan", "CPU", "stos [B]", "uruchomien");
     for (unsigned i = 0; i < N_TASKS; i++)
     {
         const row_t *r = &snap[i];
+        if (r->name == NULL)
+            continue;
         char cpu[24];
         if (r->permille == UINT32_MAX)
             snprintf(cpu, sizeof cpu, "-");          /* QEMU: brak licznika cykli */
         else
             snprintf(cpu, sizeof cpu, "%lu.%lu%%",
                      (unsigned long)(r->permille / 10u), (unsigned long)(r->permille % 10u));
-        bool hot = r->permille != UINT32_MAX && r->permille >= 100u && tasks[i] != NULL;  /* >= 10%, nie idle */
+        bool hot = r->permille != UINT32_MAX && r->permille >= 100u && i != N_TASKS - 1u;  /* >= 10%, nie idle */
         bool run = strcmp(r->state, "dziala") == 0;
         outf(out, "%-10s %4u  %s%-6s%s %s%7s%s  %4lu/%-4lu %10lu\n", r->name, r->prio,
              run ? C_RUN : "", r->state, run ? C_OFF : "",
@@ -183,14 +210,12 @@ static void render(out_fn out)
     }
     outf(out, "przelaczen/s: %lu   spoznienie top: %lu ms\n",
          (unsigned long)snap_switches, (unsigned long)snap_late);
-    outf(out, "\n" C_SECT "inwersja priorytetow" C_OFF " (dziedziczenie: %s)\n",
-         OS_MUTEX_PRIO_INHERITANCE ? "wlaczone" : "WYLACZONE");
-    outf(out, "  wysoki czekal na mutex: %lu ms (max %lu ms)\n",
+    outf(out, C_SECT "inwersja" C_OFF " (dziedziczenie %s): wysoki czekal na mutex %lu ms (max %lu)\n",
+         OS_MUTEX_PRIO_INHERITANCE ? "wl." : "WYL.",
          (unsigned long)high_wait_last, (unsigned long)high_wait_max);
-    outf(out, C_SECT "uart" C_OFF ": odebrano %lu B, zgubione: kolejka %lu, sprzet %lu\n",
+    outf(out, C_SECT "uart" C_OFF ": %lu B, zgubione %lu/%lu, ostatnia linia \"%.24s\"\n",
          (unsigned long)rx_bytes, (unsigned long)console_rx_dropped(),
-         (unsigned long)bsp_console_rx_overruns());
-    outf(out, "  ostatnia linia: \"%s\"\n", last_line);
+         (unsigned long)bsp_console_rx_overruns(), last_line);
     outf(out, C_SECT "przycisk" C_OFF ": %lu nacisniec (drgania styku: %lu przerwan)\n",
          (unsigned long)button_presses, (unsigned long)button_bounces);
     outf(out, C_SECT "dotyk" C_OFF ": %s, x=%u y=%u palcow %u, dotkniec %lu, przerwan INT %lu, bledow I2C %lu\n",
@@ -200,6 +225,23 @@ static void render(out_fn out)
     bsp_ext_ram(&ext);
     outf(out, C_SECT "ekran" C_OFF ": RGB565 w SDRAM (wolne %lu KB), DMA2D: %lu operacji\n",
          (unsigned long)(ext / 1024u), (unsigned long)display_hw_ops());
+
+    const net_info_t *n = &snap_net;
+    if (!n->hw)
+        outf(out, C_SECT "siec" C_OFF ": brak Ethernetu\n");
+    else if (!n->link)
+        outf(out, C_SECT "siec" C_OFF ": " C_HOT "kabel odlaczony" C_OFF "\n");
+    else if (n->ip[0] == 0u)
+        outf(out, C_SECT "siec" C_OFF ": %u Mbit/s, czekam na adres z DHCP...\n", n->mbps);
+    else
+        outf(out, C_SECT "siec" C_OFF ": " C_RUN "%u.%u.%u.%u" C_OFF " (%s), %u Mbit/s %s, www: %lu stron\n",
+             n->ip[0], n->ip[1], n->ip[2], n->ip[3], n->dhcp_bound ? "DHCP" : "staly",
+             n->mbps, n->full_duplex ? "FD" : "HD", (unsigned long)www_requests());
+    if (n->hw)
+        outf(out, "  ramki rx/tx %lu/%lu, bledy %lu, zgubione %lu; ICMP %lu/%lu, TCP %lu/%lu\n",
+             (unsigned long)n->rx_frames, (unsigned long)n->tx_frames, (unsigned long)n->rx_errors,
+             (unsigned long)(n->rx_missed + n->rx_no_pbuf), (unsigned long)n->icmp_rx,
+             (unsigned long)n->icmp_tx, (unsigned long)n->tcp_rx, (unsigned long)n->tcp_tx);
 }
 
 static void top_task(void *arg)
@@ -211,7 +253,10 @@ static void top_task(void *arg)
     uint32_t wake = os_ticks();
 
     for (unsigned i = 0; i < N_TASKS; i++)
-        prev_cycles[i] = (tasks[i] ? tasks[i] : os_idle_task())->run_cycles;
+    {
+        const tcb_t *t = task_row(i);
+        prev_cycles[i] = t ? t->run_cycles : 0u;
+    }
 
     for (;;)
     {
@@ -221,14 +266,23 @@ static void top_task(void *arg)
         uint32_t sw    = os_context_switches();
         prev_total += total;
 
+        net_info_t ni;
+        net_info(&ni);                  /* przed con_lock: bierze blokadę lwIP (docs/07) */
+
         con_lock();
+        snap_net = ni;
         for (unsigned i = 0; i < N_TASKS; i++)
         {
-            const tcb_t *t = tasks[i] ? tasks[i] : os_idle_task();
+            const tcb_t *t = task_row(i);
+            row_t *r = &snap[i];
+            if (t == NULL)
+            {
+                r->name = NULL;
+                continue;
+            }
             uint32_t cyc = t->run_cycles - prev_cycles[i];
             prev_cycles[i] = t->run_cycles;
 
-            row_t *r = &snap[i];
             r->name       = t->name;
             r->prio       = t->prio;
             r->state      = state_name(t);
@@ -370,6 +424,89 @@ static void bench(bool polled)
                (unsigned long)(cyc % cyc_per_ms * 100u / cyc_per_ms));
 }
 
+/* ---- Sieć ------------------------------------------------------------------ */
+
+static void print_net(const net_info_t *n)
+{
+    if (!n->hw)
+    {
+        printf("siec: brak Ethernetu na tej plytce\n");
+        return;
+    }
+    printf("siec: MAC %02x:%02x:%02x:%02x:%02x:%02x, ", n->mac[0], n->mac[1], n->mac[2],
+           n->mac[3], n->mac[4], n->mac[5]);
+    if (n->link)
+        printf("lacze %u Mbit/s %s duplex\n", n->mbps, n->full_duplex ? "full" : "half");
+    else
+        printf("kabel odlaczony\n");
+    printf("  IP %u.%u.%u.%u  maska %u.%u.%u.%u  brama %u.%u.%u.%u  (%s)\n",
+           n->ip[0], n->ip[1], n->ip[2], n->ip[3], n->mask[0], n->mask[1], n->mask[2], n->mask[3],
+           n->gw[0], n->gw[1], n->gw[2], n->gw[3], n->dhcp_bound ? "z DHCP" : "brak adresu");
+    printf("  ramki: odebrane %lu (z bledem %lu, brak bufora DMA %lu, brak pbuf %lu), wyslane %lu\n",
+           (unsigned long)n->rx_frames, (unsigned long)n->rx_errors, (unsigned long)n->rx_missed,
+           (unsigned long)n->rx_no_pbuf, (unsigned long)n->tx_frames);
+    printf("  ICMP: odebrane %lu, wyslane %lu;  TCP: segmenty odebrane %lu, wyslane %lu\n",
+           (unsigned long)n->icmp_rx, (unsigned long)n->icmp_tx,
+           (unsigned long)n->tcp_rx, (unsigned long)n->tcp_tx);
+    if (n->ip[0] != 0u)
+        printf("  sprobuj: ping %u.%u.%u.%u   albo w przegladarce: http://%u.%u.%u.%u/\n",
+               n->ip[0], n->ip[1], n->ip[2], n->ip[3], n->ip[0], n->ip[1], n->ip[2], n->ip[3]);
+}
+
+/* Z zadania eth (net/net.c), poza blokadą lwIP — wolno czekać na con_mutex. */
+static void on_net_event(net_event_t ev)
+{
+    net_info_t n;
+    net_info(&n);
+    con_lock();
+    switch (ev)
+    {
+    case NET_EV_NO_HW:
+        printf("siec: brak Ethernetu (albo PHY nie odpowiada)\n");
+        break;
+    case NET_EV_LINK_UP:
+        printf("siec: kabel podlaczony, %u Mbit/s %s duplex, pytam DHCP o adres...\n",
+               n.mbps, n.full_duplex ? "full" : "half");
+        break;
+    case NET_EV_LINK_DOWN:
+        printf("siec: kabel odlaczony\n");
+        break;
+    case NET_EV_GOT_IP:
+        printf("siec: adres %u.%u.%u.%u od DHCP -> ping %u.%u.%u.%u albo http://%u.%u.%u.%u/\n",
+               n.ip[0], n.ip[1], n.ip[2], n.ip[3], n.ip[0], n.ip[1], n.ip[2], n.ip[3],
+               n.ip[0], n.ip[1], n.ip[2], n.ip[3]);
+        break;
+    }
+    con_unlock();
+}
+
+/* Strona dla www: pulpit z ostatniej sekundy (ten sam co na ekranie), do bufora. */
+static char  *page_buf;
+static size_t page_len, page_cap;
+
+static void out_page(const char *s)
+{
+    size_t n = strlen(s);
+    if (page_len + n >= page_cap)
+        n = page_cap - page_len - 1u;
+    memcpy(page_buf + page_len, s, n);
+    page_len += n;
+    page_buf[page_len] = '\0';
+}
+
+static size_t www_page(char *buf, size_t cap)
+{
+    con_lock();
+    page_buf = buf;
+    page_cap = cap;
+    page_len = 0;
+    buf[0] = '\0';
+    render(out_page);
+    size_t len = page_len;
+    con_unlock();
+    return len;
+}
+
 static void handle_line(const char *line, uint32_t chars)
 {
     con_lock();
@@ -383,6 +520,7 @@ static void handle_line(const char *line, uint32_t chars)
                "  bench poll  to samo, znak po znaku (odpytywanie)\n"
                "  memtest  zapisz i sprawdz cala wolna SDRAM\n"
                "  i2cscan  ktore adresy odpowiadaja na magistrali I2C\n"
+               "  net    stan sieci: adres IP, lacze, liczniki ramek\n"
                "  help   ta pomoc\n"
                "inne linie: echo z liczba znakow (test, czy nic nie ginie)\n");
     }
@@ -413,6 +551,14 @@ static void handle_line(const char *line, uint32_t chars)
             }
         }
         printf(found ? "\n" : " nikt nie odpowiada\n");
+    }
+    else if (strcmp(line, "net") == 0)
+    {
+        con_unlock();
+        net_info_t n;
+        net_info(&n);                   /* bez con_mutex: bierze blokadę lwIP */
+        con_lock();
+        print_net(&n);
     }
     else if (strcmp(line, "reset") == 0)
     {
@@ -552,7 +698,7 @@ int main(void)
     bool lcd = lcd_console_init();      /* także SDRAM — bufor ramki leży w niej */
     port_init(bsp_core_clock_hz(), OS_TICK_HZ);
 
-    printf("\n=== rtos - etap 5: sterowniki pod RTOS-em ===\n");
+    printf("\n=== rtos - etap 6: siec (lwIP na naszym jadrze) ===\n");
     printf("plytka: %s, rdzen: %lu MHz, ekran: %s\n", bsp_board_name(),
            (unsigned long)(bsp_core_clock_hz() / 1000000u), lcd ? "pulpit (SDRAM OK)" : "brak");
     printf("wpisz help i Enter\n");
@@ -569,9 +715,11 @@ int main(void)
     os_task_create(&console_tcb, "konsola",  console_task, NULL, PRIO_CONSOLE, console_stack, BIG_STACK_WORDS);
     os_task_create(&button_tcb,  "przycisk", button_task,  NULL, PRIO_BUTTON,  button_stack,  BIG_STACK_WORDS);
     os_task_create(&touch_tcb,   "dotyk",    touch_task,   NULL, PRIO_TOUCH,   touch_stack,   SMALL_STACK_WORDS);
+    os_task_create(&www_tcb,     "www",      www_task,     (void *)www_page, PRIO_WWW, www_stack, BIG_STACK_WORDS);
     os_task_create(&mid_tcb,     "sredni",   mid_task,     NULL, PRIO_MID,     mid_stack,     SMALL_STACK_WORDS);
     os_task_create(&led_tcb,     "led",      led_task,     NULL, PRIO_LED,     led_stack,     SMALL_STACK_WORDS);
     os_task_create(&low_tcb,     "niski",    low_task,     NULL, PRIO_LOW,     low_stack,     SMALL_STACK_WORDS);
+    net_start(PRIO_ETH, PORT_MAX_SYSCALL_PRIO, on_net_event);   /* zadanie eth: sprzęt, lwIP, DHCP */
 
     /* Przerwania wołające API RTOS-a: priorytet nie pilniejszy niż granica z port_config.h. */
     bsp_button_irq_enable(PORT_MAX_SYSCALL_PRIO + 1u);

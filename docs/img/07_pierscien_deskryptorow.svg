@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="470" viewBox="0 0 980 470">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d24b45"/></marker></defs>
+<rect x="0" y="0" width="980" height="470" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Pierścień deskryptorów odbioru</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">6 „karteczek” w pamięci bez cache; bit OWN mówi, kto ma teraz bufor</text>
+<line x1="345.033" y1="156" x2="376.21" y2="174" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="421.244" y1="252" x2="421.244" y2="288" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="376.21" y1="366" x2="345.033" y2="384" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="254.967" y1="384" x2="223.79" y2="366" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="178.756" y1="288" x2="178.756" y2="252" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<line x1="223.79" y1="174" x2="254.967" y2="156" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="238" y="100" width="124" height="60" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="300" y="117.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 0</text>
+<text x="300" y="133.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=1 DMA</text>
+<text x="300" y="148" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">pusty</text>
+<rect x="359.244" y="170" width="124" height="60" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="421.244" y="187.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 1</text>
+<text x="421.244" y="203.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=1 DMA</text>
+<text x="421.244" y="218" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">pusty</text>
+<rect x="359.244" y="310" width="124" height="60" rx="8" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="421.244" y="327.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 2</text>
+<text x="421.244" y="343.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=0 CPU</text>
+<text x="421.244" y="358" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">ramka 98 B</text>
+<rect x="238" y="380" width="124" height="60" rx="8" fill="#d4f5dc" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="300" y="397.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 3</text>
+<text x="300" y="413.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=0 CPU</text>
+<text x="300" y="428" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">ramka 590 B</text>
+<rect x="116.756" y="310" width="124" height="60" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="178.756" y="327.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 4</text>
+<text x="178.756" y="343.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=1 DMA</text>
+<text x="178.756" y="358" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">pusty</text>
+<rect x="116.756" y="170" width="124" height="60" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="178.756" y="187.55" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1f2328">DES 5</text>
+<text x="178.756" y="203.15" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">OWN=1 DMA</text>
+<text x="178.756" y="218" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">pusty</text>
+<text x="300" y="264" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">next → next → …</text>
+<text x="300" y="284" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">ostatni wskazuje pierwszy</text>
+<rect x="430" y="405" width="150" height="40" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
+<text x="505" y="420.05" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">eth_rx_idx = 2</text>
+<text x="505" y="434.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">procesor czyta stąd</text>
+<line x1="461.244" y1="405" x2="461.244" y2="372" stroke="#d24b45" stroke-width="1.6" marker-end="url(#m1)"/>
+<rect x="30" y="405" width="150" height="40" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="105" y="420.05" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">DMA pisze</text>
+<text x="105" y="434.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1f2328">następną ramkę tu</text>
+<line x1="158.756" y1="405" x2="158.756" y2="372" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="600" y="95" width="360" height="350" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="612" y="151.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#1f2328">Jeden obrót</text>
+<text x="612" y="168" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">1. Start: wszystkie OWN = 1 — DMA ma</text>
+<text x="612" y="184.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   6 pustych buforów po 1536 B.</text>
+<text x="612" y="200.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">2. Przychodzi ramka: DMA wpisuje ją do</text>
+<text x="612" y="216.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   bufora, długość do DES0, OWN = 0,</text>
+<text x="612" y="232.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   przerwanie, następny deskryptor.</text>
+<text x="612" y="249" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">3. Zadanie eth: OWN = 0? → kopiuje</text>
+<text x="612" y="265.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   ramkę do pbuf, ustawia OWN = 1</text>
+<text x="612" y="281.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   (bsp_eth_rx_release).</text>
+<text x="612" y="297.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">4. Wszystkie OWN = 0 (procesor nie</text>
+<text x="612" y="313.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   nadąża)? DMA staje (RBUS), ramki</text>
+<text x="612" y="330" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">   przepadają — licznik rx_missed.</text>
+<text x="612" y="346.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328"></text>
+<text x="612" y="362.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">Nadawanie: taki sam pierścień 4 buforów,</text>
+<text x="612" y="378.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">tylko role odwrotne: procesor wpisuje</text>
+<text x="612" y="394.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">ramkę i ustawia OWN = 1, DMA wysyła.</text>
+</svg>

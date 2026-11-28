@@ -38,6 +38,7 @@ W tekście są cztery rodzaje ramek:
 | 04 | [Scheduler z priorytetami](04-scheduler-priorytetowy.md) | priorytety, usypianie zadań, zadanie bezczynności | podgląd zadań i zużycia procesora |
 | 05 | [Synchronizacja](05-synchronizacja.md) | semafor, mutex, kolejka, inwersja priorytetów | konsola z komendami, przycisk |
 | 06 | [Sterowniki pod RTOS-em](06-sterowniki.md) | DMA, pamięć SDRAM, akcelerator grafiki, dotyk | kolorowy pulpit, dotyk, `bench` |
+| 07 | [Sieć: Ethernet i lwIP](07-siec.md) | PHY, MAC, deskryptory DMA, port lwIP na nasze jądro, TCP | ping, DHCP, pulpit w przeglądarce |
 
 ## Jak uruchomić
 
@@ -64,6 +65,7 @@ Wszystkie rysunki w `img/` generuje skrypt `img/src/schematy.py` (sam Python, be
 | **BSP** | *Board Support Package*, czyli kod znający konkretną płytkę: piny, zegary, pamięci. U nas katalog `bsp/`. |
 | **cache (pamięć podręczna)** | mała, bardzo szybka kopia fragmentów pamięci w procesorze. Przyspiesza, ale inne układy jej nie widzą ([03a](03a-konsola-lcd.md)). |
 | **CLZ** | instrukcja „policz zera z przodu liczby”. Dzięki niej scheduler w jednym kroku znajduje najważniejsze zadanie ([04](04-scheduler-priorytetowy.md)). |
+| **DHCP** | protokół, w którym router przydziela urządzeniu adres IP ([07](07-siec.md)). |
 | **CMSIS** | nagłówki od ARM i ST z nazwami rejestrów, np. `USART1->ISR`. Dzięki nim nie piszemy adresów liczbami. |
 | **Cortex-M7** | rdzeń procesora zaprojektowany przez firmę ARM. ST wbudowało go w układ STM32F746. |
 | **DMA** | układ, który sam przenosi dane (np. z pamięci do UART-u), a procesor w tym czasie robi coś innego ([06](06-sterowniki.md)). |
@@ -78,10 +80,13 @@ Wszystkie rysunki w `img/` generuje skrypt `img/src/schematy.py` (sam Python, be
 | **kolejka** | skrzynka na dane między zadaniami albo z przerwania do zadania ([05](05-synchronizacja.md)). |
 | **kontekst** | komplet rejestrów procesora należący do jednego zadania. „Przełączenie kontekstu” to zamiana jednego kompletu na drugi. |
 | **kwant czasu** | ile najwyżej działa zadanie, zanim odda procesor innemu o tym samym priorytecie (u nas 10 ms). |
+| **lwIP** | mały stos TCP/IP dla mikrokontrolerów; u nas działa na naszym jądrze ([07](07-siec.md)). |
 | **LTDC** | kontroler ekranu w STM32: sam wysyła obraz z pamięci na wyświetlacz ([03a](03a-konsola-lcd.md)). |
-| **MPU** | układ ochrony pamięci; u nas ustawia, że SDRAM jest „bez cache” ([06](06-sterowniki.md)). |
+| **MPU** | układ ochrony pamięci; u nas ustawia, że SDRAM i SRAM2 są „bez cache” ([06](06-sterowniki.md), [07](07-siec.md)). |
 | **mutex** | klucz do wspólnego zasobu: tylko jedno zadanie naraz ([05](05-synchronizacja.md)). |
+| **netconn** | API lwIP dla zadań: `netconn_accept`, `netconn_recv` blokują jak `os_sem_take` ([07](07-siec.md)). |
 | **NVIC** | kontroler przerwań w rdzeniu: decyduje, które przerwanie i kiedy dostaje procesor. |
+| **PHY / MAC** | układ, który nadaje i odbiera sygnały w kablu / układ, który składa z nich ramki Ethernet ([07](07-siec.md)). |
 | **PendSV** | przerwanie, które wywołujemy sami, kiedy trzeba przełączyć zadanie ([03](03-przelaczanie-kontekstu.md)). |
 | **port** | część RTOS-a zależna od rdzenia (Cortex-M7), ale nie od płytki. Katalog `port/`. |
 | **priorytet** | ważność zadania. U nas większa liczba oznacza ważniejsze zadanie. (W przerwaniach NVIC jest odwrotnie: mniejsza liczba = pilniejsze.) |
@@ -96,6 +101,7 @@ Wszystkie rysunki w `img/` generuje skrypt `img/src/schematy.py` (sam Python, be
 | **superloop** | program jako jedna wielka pętla `while(1)`, bez RTOS-a ([01](01-od-petli-do-rtosa.md)). |
 | **SVC** | instrukcja „wywołanie systemowe”. Używamy jej raz, do startu pierwszego zadania ([03](03-przelaczanie-kontekstu.md)). |
 | **SysTick** | prosty zegar w rdzeniu. U nas co 1 ms daje przerwanie, czyli tick systemu. |
+| **TCP / IP** | protokoły internetu: IP dostarcza pakiety pod adres, TCP robi z nich niezawodne połączenie ([07](07-siec.md)). |
 | **TCB** | *Task Control Block*, czyli „teczka” zadania: wszystko, co jądro o nim wie ([03](03-przelaczanie-kontekstu.md)). |
 | **tick** | podstawowa jednostka czasu RTOS-a; u nas 1 ms. |
 | **UART** | port szeregowy: wysyła tekst bajt po bajcie. Na płytce trafia przez ST-LINK do `/dev/ttyACM0`. |

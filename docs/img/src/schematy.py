@@ -8,7 +8,7 @@ Podgląd PNG (opcjonalnie, wymaga Inkscape):
     python3 docs/img/src/schematy.py --png /tmp/podglad
 
 Kolory warstw są wspólne dla wszystkich schematów:
-  aplikacja — niebieski, sterowniki — fioletowy, jądro — zielony,
+  aplikacja — niebieski, sieć — morski, sterowniki — fioletowy, jądro — zielony,
   port — pomarańczowy, BSP — czerwony, sprzęt — szary.
 Każdy schemat ma białe tło, żeby był czytelny także w ciemnym motywie.
 """
@@ -37,6 +37,7 @@ YEL = ("#fff4c2", "#c9a100")
 WHITE = ("#ffffff", "#8c959f")
 RED = ("#ffd6d6", "#cf222e")
 GREEN = ("#d4f5dc", "#1a7f37")
+NET = ("#d6f2ef", "#1f8a83")
 
 
 class SVG:
@@ -143,7 +144,7 @@ class SVG:
 # 00 — mapa kursu
 # =============================================================================
 def mapa_kursu():
-    s = SVG(980, 330, "Mapa kursu: od pętli while(1) do własnego RTOS-a",
+    s = SVG(1030, 330, "Mapa kursu: od pętli while(1) do własnego RTOS-a",
             "każdy etap działa na płytce i dokłada jedną rzecz")
     steps = [
         ("01", "Idea", ["superloop", "→ zadania", "→ scheduler"], YEL),
@@ -152,8 +153,9 @@ def mapa_kursu():
         ("04", "Priorytety", ["bitmapa + CLZ", "os_delay", "zadanie idle"], KER),
         ("05", "Synchronizacja", ["semafor, mutex", "kolejka", "inwersja prio."], KER),
         ("06", "Sterowniki", ["UART z DMA", "SDRAM, DMA2D", "dotyk (I2C)"], DRV),
+        ("07", "Sieć", ["Ethernet + DMA", "lwIP na jądrze", "ping, DHCP, www"], NET),
     ]
-    x, w, gap, y = 24, 140, 21, 110
+    x, w, gap, y = 24, 128, 14, 110
     for i, (num, name, rows, st) in enumerate(steps):
         bx = x + i * (w + gap)
         s.box(bx, y, w, 150, st, rows=rows, size=13)
@@ -245,9 +247,10 @@ def stany_zadania():
 
 
 def warstwy():
-    s = SVG(900, 520, "Warstwy projektu", "każda warstwa korzysta tylko z tych pod sobą")
+    s = SVG(900, 588, "Warstwy projektu", "każda warstwa korzysta tylko z tych pod sobą")
     rows = [
-        ("app/", "aplikacja", "zadania: pulpit, konsola, dioda, dotyk", APP),
+        ("app/", "aplikacja", "zadania: pulpit, konsola, dotyk, serwer www", APP),
+        ("net/", "sieć", "lwIP + port na nasze jądro (sys_arch), interfejs Ethernet", NET),
         ("drivers/", "sterowniki", "UART z DMA, DMA2D, I2C, dotyk — sprzęt + obiekty RTOS-a", DRV),
         ("kernel/", "jądro RTOS-a", "zadania, scheduler, semafory, mutexy, kolejki — czyste C", KER),
         ("port/", "rdzeń Cortex-M7", "PendSV, SVC, SysTick, sekcje krytyczne — kilka stron asemblera", PORT),
@@ -262,12 +265,12 @@ def warstwy():
             s.text(60, y + 45, d, size=12, mono=True, fill=MUTED)
         s.text(240, y + 35, desc, size=13)
         y += 68
-    s.line(710, 100, 710, 460, MUTED, sw=2, arrow=True)
-    s.lines(724, 150, ["wywołania", "idą w dół"], size=12, fill=MUTED)
-    s.rect(718, 365, 165, 60, "#fff", "#d24b45", dash="5 3")
-    s.lines(728, 388, ["zmiana płytki =", "nowy katalog w bsp/"], size=12, fill="#d24b45")
-    s.line(716, 395, 683, 395, "#d24b45", dash="5 3", arrow=True)
-    s.lines(724, 255, ["przerwania", "wracają w górę", "przez „callbacki”"], size=12, fill=MUTED, lh=16)
+    s.line(710, 100, 710, 528, MUTED, sw=2, arrow=True)
+    s.lines(724, 160, ["wywołania", "idą w dół"], size=12, fill=MUTED)
+    s.rect(718, 433, 165, 60, "#fff", "#d24b45", dash="5 3")
+    s.lines(728, 456, ["zmiana płytki =", "nowy katalog w bsp/"], size=12, fill="#d24b45")
+    s.line(716, 463, 683, 463, "#d24b45", dash="5 3", arrow=True)
+    s.lines(724, 290, ["przerwania", "wracają w górę", "przez „callbacki”"], size=12, fill=MUTED, lh=16)
     return s.save("01_warstwy")
 
 
@@ -839,9 +842,132 @@ def i2c():
     return s.save("06_i2c")
 
 
+# =============================================================================
+# 07 — sieć
+# =============================================================================
+def droga_ramki():
+    s = SVG(980, 560, "Droga ramki: od kabla do zadania www",
+            "odbiór pingu albo zapytania HTTP — kto co robi i kto na kogo czeka")
+    # pasy warstw
+    bands = [("sprzęt", HW, 95), ("BSP", BSP, 185), ("net/", NET, 275), ("lwIP", KER, 365),
+             ("app/", APP, 455)]
+    for name, st, y in bands:
+        s.rect(20, y, 940, 70, st[0], st[1], rx=6, opacity=0.45)
+        s.text(35, y + 40, name, size=14, weight="bold")
+    def step(x, y, w, label, st, n=None, rows=None):
+        s.box(x, y, w, 46, st, rows=rows or [label], size=11)
+        if n is not None:
+            s.badge(x + 2, y + 2, n)
+    step(120, 107, 120, "", HW, 1, ["kabel → PHY", "(LAN8742A)"])
+    step(275, 107, 120, "", HW, 2, ["RMII → MAC", "sprawdza CRC"])
+    step(430, 107, 150, "", HW, 3, ["DMA wpisuje ramkę", "do bufora, OWN = 0"])
+    s.line(240, 130, 273, 130, MUTED, arrow=True)
+    s.line(395, 130, 428, 130, MUTED, arrow=True)
+    step(430, 197, 150, "", BSP, 4, ["przerwanie ETH", "→ rx_callback"])
+    s.line(505, 153, 505, 195, PORT[1], arrow=True)
+    step(430, 287, 150, "", NET, 5, ["zadanie eth budzi się", "(os_sem_give)"])
+    s.line(505, 243, 505, 285, PORT[1], arrow=True)
+    step(610, 287, 160, "", NET, 6, ["kopia do pbuf,", "bufor wraca do DMA"])
+    s.line(580, 310, 608, 310, MUTED, arrow=True)
+    s.line(690, 287, 600, 153, MUTED, dash="4 3", arrow=True)
+    s.text(668, 210, "bsp_eth_rx_release()", size=10, mono=True, fill=MUTED)
+    step(610, 377, 160, "", KER, 7, ["tcpip_input:", "do skrzynki tcpip"])
+    s.line(690, 333, 690, 375, MUTED, arrow=True)
+    step(790, 377, 160, "", KER, 8, ["wątek tcpip: Ethernet", "→ IP → ICMP / TCP"])
+    s.line(770, 400, 788, 400, MUTED, arrow=True)
+    s.box(120, 377, 270, 46, YEL, rows=["ping: odpowiedź wraca od razu", "z wątku tcpip (krok 8 → BSP)"],
+          size=11)
+    s.path("M 830 423 L 830 431 L 255 431 L 255 425", MUTED, dash="4 3", arrow=True)
+    step(790, 467, 160, "", APP, 9, ["www: netconn_recv", "budzi się z danymi"])
+    s.line(870, 423, 870, 465, MUTED, arrow=True)
+    s.text(490, 540, "Każda strzałka w dół z przerwania to semafor albo kolejka z etapu 4 — "
+           "nikt nie kręci się w pętli, czekając.", size=12, anchor="middle", fill=MUTED)
+    return s.save("07_droga_ramki")
+
+
+def pierscien():
+    s = SVG(980, 470, "Pierścień deskryptorów odbioru",
+            "6 „karteczek” w pamięci bez cache; bit OWN mówi, kto ma teraz bufor")
+    import math
+    cx, cy, r = 300, 270, 140
+    owners = [1, 1, 0, 0, 1, 1]          # 1 = DMA, 0 = procesor
+    labels = ["pusty", "pusty", "ramka 98 B", "ramka 590 B", "pusty", "pusty"]
+    pts = []
+    for i in range(6):
+        a = -math.pi / 2 + i * 2 * math.pi / 6
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    for i in range(6):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % 6]
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        dx, dy = x2 - x1, y2 - y1
+        d = math.hypot(dx, dy)
+        k = 52 / d
+        s.line(x1 + dx * k, y1 + dy * k, x2 - dx * k, y2 - dy * k, MUTED, arrow=True)
+    for i, (x, y) in enumerate(pts):
+        st = HW if owners[i] else GREEN
+        s.box(x - 62, y - 30, 124, 60, st, title="DES %d" % i,
+              rows=["OWN=%d %s" % (owners[i], "DMA" if owners[i] else "CPU"), labels[i]],
+              size=11, title_size=12)
+    s.text(cx, cy - 6, "next → next → …", size=12, anchor="middle", fill=MUTED, mono=True)
+    s.text(cx, cy + 14, "ostatni wskazuje pierwszy", size=12, anchor="middle", fill=MUTED)
+    # strzałki: kto gdzie jest
+    s.box(430, 405, 150, 40, BSP, rows=["eth_rx_idx = 2", "procesor czyta stąd"], size=11)
+    s.line(pts[2][0] + 40, 405, pts[2][0] + 40, pts[2][1] + 32, BSP[1], arrow=True)
+    s.box(30, 405, 150, 40, HW, rows=["DMA pisze", "następną ramkę tu"], size=11)
+    s.line(pts[4][0] - 20, 405, pts[4][0] - 20, pts[4][1] + 32, MUTED, arrow=True)
+    # opis kroków
+    s.box(600, 95, 360, 350, WHITE, title="Jeden obrót", align="left", size=12, rows=[
+        "1. Start: wszystkie OWN = 1 — DMA ma",
+        "   6 pustych buforów po 1536 B.",
+        "2. Przychodzi ramka: DMA wpisuje ją do",
+        "   bufora, długość do DES0, OWN = 0,",
+        "   przerwanie, następny deskryptor.",
+        "3. Zadanie eth: OWN = 0? → kopiuje",
+        "   ramkę do pbuf, ustawia OWN = 1",
+        "   (bsp_eth_rx_release).",
+        "4. Wszystkie OWN = 0 (procesor nie",
+        "   nadąża)? DMA staje (RBUS), ramki",
+        "   przepadają — licznik rx_missed.",
+        "",
+        "Nadawanie: taki sam pierścień 4 buforów,",
+        "tylko role odwrotne: procesor wpisuje",
+        "ramkę i ustawia OWN = 1, DMA wysyła.",
+    ])
+    return s.save("07_pierscien_deskryptorow")
+
+
+def sys_arch():
+    s = SVG(980, 450, "Port lwIP na nasze jądro (net/sys_arch.c)",
+            "lwIP prosi system o kilka prostych rzeczy — wszystkie mamy już z etapów 3 i 4")
+    rows = [
+        ("sys_sem_t", "semafor", "os_sem_t", "„ramka wysłana”, „połączenie gotowe”"),
+        ("sys_mutex_t", "mutex", "os_mutex_t", "core lock: jedno zadanie w lwIP naraz"),
+        ("sys_mbox_t", "skrzynka", "os_queue_t (void*)", "ramki i prośby do wątku tcpip"),
+        ("sys_thread_new", "wątek", "os_task_create", "tcpip_thread, priorytet 8"),
+        ("SYS_ARCH_PROTECT", "sekcja krytyczna", "port_enter_critical", "BASEPRI — kilka instrukcji"),
+        ("sys_now()", "czas w ms", "os_ticks()", "timery TCP, DHCP, ARP"),
+    ]
+    s.text(40, 112, "lwIP chce", size=13, weight="bold", fill=MUTED)
+    s.text(430, 112, "dostaje", size=13, weight="bold", fill=MUTED)
+    s.text(690, 112, "do czego", size=13, weight="bold", fill=MUTED)
+    y = 124
+    for lw, what, ours, use in rows:
+        s.box(40, y, 230, 40, KER, rows=[lw], size=12, mono=True)
+        s.text(285, y + 25, what, size=11, fill=MUTED)
+        s.line(392, y + 20, 428, y + 20, MUTED, arrow=True)
+        s.box(430, y, 230, 40, KER, rows=[ours], size=12, mono=True)
+        s.text(690, y + 25, use, size=12)
+        y += 48
+    s.text(490, 432, "Uwaga na konwencje: lwIP liczy w ms, a timeout 0 znaczy u niego "
+           "„czekaj w nieskończoność” (u nas: „nie czekaj”).", size=12, anchor="middle",
+           fill="#cf222e")
+    return s.save("07_sys_arch")
+
+
 ALL = [mapa_kursu, superloop_vs_rtos, stany_zadania, warstwy, od_resetu, mapa_pamieci, drzewo_zegarow,
        ramka_stosu, przelaczenie, ltdc, cache, bitmapa, harmonogram, basepri, narzedzia, inwersja,
-       wzorzec, dma_vs_poll, i2c]
+       wzorzec, dma_vs_poll, i2c, droga_ramki, pierscien, sys_arch]
 
 if __name__ == "__main__":
     names = [f() for f in ALL]

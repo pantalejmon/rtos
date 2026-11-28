@@ -251,4 +251,4 @@ Pełny słowniczek: [docs/README.md](README.md#słowniczek).
 
 ---
 
-[← 05 — Synchronizacja](05-synchronizacja.md) · [Spis treści](README.md)
+[← 05 — Synchronizacja](05-synchronizacja.md) · [Spis treści](README.md) · [07 — Sieć →](07-siec.md)

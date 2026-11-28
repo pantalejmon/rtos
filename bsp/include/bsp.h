@@ -115,4 +115,58 @@ void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t
 bool bsp_gfx_busy(void);
 void bsp_gfx_done_callback(void);
 
+/* ---- Ethernet (opcjonalny) — wołać przez net/netif_eth.c, docs/07 ---------
+ *
+ * MAC + DMA mikrokontrolera i zewnętrzny układ PHY (na F746G-DISCO LAN8742A,
+ * połączony przez RMII). Pierścienie deskryptorów i bufory ramek trzyma BSP
+ * w pamięci bez cache; warstwa wyżej tylko kopiuje ramki do i z nich.
+ *
+ * Ramka = nagłówek Ethernet (adres docelowy, źródłowy, typ) + dane, bez CRC
+ * (sumę kontrolną liczy i sprawdza sprzęt). Najwyżej BSP_ETH_FRAME_MAX bajtów. */
+#define BSP_ETH_FRAME_MAX  1514u
+
+typedef struct {
+    bool     up;                /* kabel podłączony, autonegocjacja skończona */
+    bool     full_duplex;
+    uint16_t mbps;              /* 10 albo 100 */
+} bsp_eth_link_t;
+
+typedef struct {
+    uint32_t rx_frames, rx_errors, rx_missed;   /* missed: DMA nie miało wolnego bufora */
+    uint32_t tx_frames;
+} bsp_eth_stats_t;
+
+/* false = płytka nie ma Ethernetu albo PHY nie odpowiada na MDIO. */
+bool bsp_eth_init(const uint8_t mac[6], uint32_t nvic_prio);
+
+/* Adres MAC unikalny dla egzemplarza płytki (z numeru seryjnego układu). */
+void bsp_eth_default_mac(uint8_t mac[6]);
+
+/* Czyta stan łącza z PHY (przez MDIO, kilkadziesiąt µs). Gdy łącze właśnie
+ * wstało, ustawia MAC na wynegocjowaną prędkość i tryb dupleksu. */
+void bsp_eth_link_poll(bsp_eth_link_t *link);
+
+/* Wysyłanie: weź wolny bufor, wpisz ramkę, zleć wysłanie. NULL = wszystkie
+ * bufory jeszcze w DMA — poczekaj na bsp_eth_tx_callback(). */
+uint8_t *bsp_eth_tx_buffer(void);
+void     bsp_eth_tx_send(uint32_t len);
+
+/* Odbiór: kolejna odebrana ramka (bez kopiowania — wskaźnik do bufora DMA).
+ * Zwraca długość, 0 = nic nie przyszło. Po przepisaniu danych oddaj bufor
+ * przez bsp_eth_rx_release(); do tego czasu następnej ramki nie ma. */
+uint32_t bsp_eth_rx_frame(const uint8_t **data);
+void     bsp_eth_rx_release(void);
+
+/* W przerwaniu ETH: przyszła ramka / ramka wysłana (bufor wolny). */
+void bsp_eth_rx_callback(void);
+void bsp_eth_tx_callback(void);
+
+void bsp_eth_stats(bsp_eth_stats_t *st);
+
+/* ---- Liczby losowe ------------------------------------------------------- */
+
+/* Sprzętowy generator (RNG na F746): numery portów, identyfikatory DHCP,
+ * początkowe numery sekwencji TCP. Płytki bez RNG zwracają liczby pseudolosowe. */
+uint32_t bsp_random(void);
+
 #endif /* BSP_H */

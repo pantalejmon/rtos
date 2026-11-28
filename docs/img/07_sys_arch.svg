@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="450" viewBox="0 0 980 450">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0" y="0" width="980" height="450" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Port lwIP na nasze jądro (net/sys_arch.c)</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">lwIP prosi system o kilka prostych rzeczy — wszystkie mamy już z etapów 3 i 4</text>
+<text x="40" y="112" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#57606a">lwIP chce</text>
+<text x="430" y="112" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#57606a">dostaje</text>
+<text x="690" y="112" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#57606a">do czego</text>
+<rect x="40" y="124" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="146.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sys_sem_t</text>
+<text x="285" y="149" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">semafor</text>
+<line x1="392" y1="144" x2="428" y2="144" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="124" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="146.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_sem_t</text>
+<text x="690" y="149" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">„ramka wysłana”, „połączenie gotowe”</text>
+<rect x="40" y="172" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="194.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sys_mutex_t</text>
+<text x="285" y="197" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">mutex</text>
+<line x1="392" y1="192" x2="428" y2="192" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="172" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="194.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_mutex_t</text>
+<text x="690" y="197" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">core lock: jedno zadanie w lwIP naraz</text>
+<rect x="40" y="220" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="242.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sys_mbox_t</text>
+<text x="285" y="245" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">skrzynka</text>
+<line x1="392" y1="240" x2="428" y2="240" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="220" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="242.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_queue_t (void*)</text>
+<text x="690" y="245" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">ramki i prośby do wątku tcpip</text>
+<rect x="40" y="268" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="290.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sys_thread_new</text>
+<text x="285" y="293" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">wątek</text>
+<line x1="392" y1="288" x2="428" y2="288" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="268" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="290.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_task_create</text>
+<text x="690" y="293" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">tcpip_thread, priorytet 8</text>
+<rect x="40" y="316" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="338.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SYS_ARCH_PROTECT</text>
+<text x="285" y="341" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">sekcja krytyczna</text>
+<line x1="392" y1="336" x2="428" y2="336" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="316" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="338.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">port_enter_critical</text>
+<text x="690" y="341" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">BASEPRI — kilka instrukcji</text>
+<rect x="40" y="364" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="155" y="386.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sys_now()</text>
+<text x="285" y="389" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#57606a">czas w ms</text>
+<line x1="392" y1="384" x2="428" y2="384" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="430" y="364" width="230" height="40" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="545" y="386.7" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_ticks()</text>
+<text x="690" y="389" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#1f2328">timery TCP, DHCP, ARP</text>
+<text x="490" y="432" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#cf222e">Uwaga na konwencje: lwIP liczy w ms, a timeout 0 znaczy u niego „czekaj w nieskończoność” (u nas: „nie czekaj”).</text>
+</svg>

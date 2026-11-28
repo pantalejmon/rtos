@@ -1,6 +1,7 @@
 add_executable(rtos
     main.c
     lcd_console.c
+    www.c
     ${PROJECT_SOURCE_DIR}/third_party/font6x12/font6x12.c
 )
 set_target_properties(rtos PROPERTIES SUFFIX ".elf")
@@ -8,7 +9,7 @@ target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x
 
 # Każda biblioteka OBJECT musi być wymieniona wprost: zależność przechodnia
 # (kernel → port) przekazuje tylko nagłówki, a nie pliki .o.
-target_link_libraries(rtos PRIVATE drivers kernel port bsp)
+target_link_libraries(rtos PRIVATE net drivers kernel port bsp)
 
 target_link_options(rtos PRIVATE
     -T${RTOS_LINKER_SCRIPT}

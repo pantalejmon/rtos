@@ -197,3 +197,69 @@ bool bsp_touch_int_active(void)
 {
     return false;
 }
+
+/* ---- Ethernet: w tej konfiguracji QEMU go nie obsługujemy (docs/07) ------ */
+
+__attribute__((weak)) void bsp_eth_rx_callback(void)
+{
+}
+
+__attribute__((weak)) void bsp_eth_tx_callback(void)
+{
+}
+
+bool bsp_eth_init(const uint8_t mac[6], uint32_t nvic_prio)
+{
+    (void)mac;
+    (void)nvic_prio;
+    return false;
+}
+
+void bsp_eth_default_mac(uint8_t mac[6])
+{
+    static const uint8_t m[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
+    for (int i = 0; i < 6; i++)
+        mac[i] = m[i];
+}
+
+void bsp_eth_link_poll(bsp_eth_link_t *link)
+{
+    link->up = false;
+    link->full_duplex = false;
+    link->mbps = 0;
+}
+
+uint8_t *bsp_eth_tx_buffer(void)
+{
+    return NULL;
+}
+
+void bsp_eth_tx_send(uint32_t len)
+{
+    (void)len;
+}
+
+uint32_t bsp_eth_rx_frame(const uint8_t **data)
+{
+    *data = NULL;
+    return 0;
+}
+
+void bsp_eth_rx_release(void)
+{
+}
+
+void bsp_eth_stats(bsp_eth_stats_t *st)
+{
+    st->rx_frames = st->rx_errors = st->rx_missed = st->tx_frames = 0;
+}
+
+/* Brak sprzętowego RNG: prosty generator xorshift (wystarczy do testów). */
+uint32_t bsp_random(void)
+{
+    static uint32_t x = 2463534242u;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return x;
+}

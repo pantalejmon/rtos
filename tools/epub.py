@@ -42,6 +42,7 @@ CHAPTERS = [  # (plik .md, tytuł w spisie treści)
     ("04-scheduler-priorytetowy.md", "04. Scheduler z priorytetami"),
     ("05-synchronizacja.md", "05. Synchronizacja"),
     ("06-sterowniki.md", "06. Sterowniki pod RTOS-em"),
+    ("07-siec.md", "07. Sieć: Ethernet i lwIP"),
 ]
 
 ALERTS = {"TIP": "tip", "NOTE": "note", "WARNING": "warning", "IMPORTANT": "important"}

@@ -9,6 +9,7 @@
  *   B1    niebieski przycisk USER, PI11 (wciśnięty = 1), przerwanie EXTI11
  *   TS    dotyk FT5336: I2C3 (SCL PH7, SDA PH8), INT PI13 → EXTI13
  *   SDRAM MT48LC4M32B2, 8 MB pod 0xC000_0000 (FMC)
+ *   ETH   PHY LAN8742A przez RMII (PA1 PA2 PA7 PC1 PC4 PC5 PG11 PG13 PG14), docs/07
  */
 #include <string.h>
 
@@ -67,8 +68,40 @@ static void clock_init(void)
     apb2_clock_hz   = 108000000u;
 }
 
+/*
+ * MPU (Memory Protection Unit) — tu nie do ochrony, tylko do zmiany atrybutów
+ * pamięci. Oba regiony stają się zwykłą pamięcią (Normal) BEZ cache:
+ *
+ *   region 0: SDRAM 0xC000_0000, 8 MB (docs/06). W domyślnej mapie Cortex-M7
+ *             to „pamięć urządzenia”: bez cache, ale też bez dostępów
+ *             niewyrównanych — memcpy/memset by się wywróciły (UsageFault).
+ *             Bez cache procesor, DMA2D i LTDC zawsze widzą to samo.
+ *   region 1: SRAM2 0x2004_C000, 16 KB (docs/07): deskryptory i bufory
+ *             Ethernetu. DMA zapisuje tam ramki i znaczniki „gotowe”, a procesor
+ *             musi je widzieć od razu — bez SCB_InvalidateDCache przed każdym
+ *             odczytem i SCB_CleanDCache po każdym zapisie.
+ *
+ * Wołać przed włączeniem D-cache: wtedy w cache nie ma jeszcze nic z tych obszarów.
+ */
+#define SDRAM_BASE   0xC0000000u      /* SRAM2_BASE (0x2004_C000) jest w stm32f746xx.h */
+
+static void mpu_init(void)
+{
+    ARM_MPU_Disable();
+    ARM_MPU_SetRegion(ARM_MPU_RBAR(0u, SDRAM_BASE),
+                      ARM_MPU_RASR(1u,                 /* XN: z SDRAM nie wykonujemy kodu */
+                                   ARM_MPU_AP_FULL,    /* odczyt i zapis */
+                                   1u, 0u, 0u, 0u,     /* TEX=1, S=0, C=0, B=0: Normal, bez cache */
+                                   0u,                 /* wszystkie podregiony włączone */
+                                   ARM_MPU_REGION_SIZE_8MB));
+    ARM_MPU_SetRegion(ARM_MPU_RBAR(1u, SRAM2_BASE),    /* adres musi być wielokrotnością rozmiaru */
+                      ARM_MPU_RASR(1u, ARM_MPU_AP_FULL, 1u, 0u, 0u, 0u, 0u,
+                                   ARM_MPU_REGION_SIZE_16KB));
+    ARM_MPU_Enable(MPU_CTRL_PRIVDEFENA_Msk);           /* poza regionami: mapa domyślna */
+}
+
 /* Cache L1 rdzenia M7. Bez nich kod z flasha przy 216 MHz jest kilka razy wolniejszy.
- * D-cache będzie wymagać uwagi przy DMA (etap 5). */
+ * D-cache wymaga uwagi przy DMA (docs/03a, docs/06, docs/07). */
 static void cache_init(void)
 {
     SCB_EnableICache();
@@ -120,6 +153,7 @@ static void console_init(void)
 void bsp_init(void)
 {
     clock_init();
+    mpu_init();
     cache_init();
     led_init();
     console_init();
@@ -444,7 +478,6 @@ int bsp_console_getc(void)
 
 /* Kość ma 32-bitową szynę, ale na płytce podłączono 16 bitów → widać 8 MB:
  * 4 banki × 4096 wierszy × 256 kolumn × 2 bajty. FMC bank 5 (SDRAM 1) → 0xC000_0000. */
-#define SDRAM_BASE   0xC0000000u
 #define SDRAM_SIZE   (8u * 1024u * 1024u)
 
 /* Pin FMC: funkcja AF12, najwyższa szybkość zboczy (SDCLK = 108 MHz), podciąganie w górę. */
@@ -468,26 +501,6 @@ static void sdram_command(uint32_t mode, uint32_t refresh_count, uint32_t mode_r
                        | ((refresh_count - 1u) << 5)
                        | (mode_reg << 9);
     while (FMC_Bank5_6->SDSR & FMC_SDSR_BUSY) { }
-}
-
-/*
- * MPU: obszar 0xC000_0000 to w domyślnej mapie Cortex-M7 „pamięć urządzenia”:
- * bez cache, ale też bez dostępów niewyrównanych — memcpy/memset by się
- * wywróciły (UsageFault). Region MPU zmienia go na zwykłą pamięć (Normal),
- * NIEkeszowalną: procesor, DMA2D i LTDC zawsze widzą to samo, bez
- * SCB_CleanDCache. Zapisy procesora są wolniejsze niż do cache, ale do
- * bufora ramki to bez znaczenia.
- */
-static void sdram_mpu_init(void)
-{
-    ARM_MPU_Disable();
-    ARM_MPU_SetRegion(ARM_MPU_RBAR(0u, SDRAM_BASE),
-                      ARM_MPU_RASR(1u,                 /* XN: z SDRAM nie wykonujemy kodu */
-                                   ARM_MPU_AP_FULL,    /* odczyt i zapis */
-                                   1u, 0u, 0u, 0u,     /* TEX=1, S=0, C=0, B=0: Normal, bez cache */
-                                   0u,                 /* wszystkie podregiony włączone */
-                                   ARM_MPU_REGION_SIZE_8MB));
-    ARM_MPU_Enable(MPU_CTRL_PRIVDEFENA_Msk);           /* poza regionami: mapa domyślna */
 }
 
 static bool sdram_init(void)
@@ -536,8 +549,6 @@ static bool sdram_init(void)
     /* Odświeżanie: każdy z 4096 wierszy co 64 ms → co 15,6 µs; ST używa 1539
      * taktów (zapas). Bez tego dane gubią się po kilkudziesięciu ms. */
     FMC_Bank5_6->SDRTR = 1539u << 1;
-
-    sdram_mpu_init();
 
     /* Szybki test: początek, koniec i kilka adresów (wykrywa złe linie adresowe). */
     volatile uint32_t *m = (volatile uint32_t *)SDRAM_BASE;
@@ -737,5 +748,402 @@ void DMA2D_IRQHandler(void)
     {
         DMA2D->IFCR = DMA2D_FLAGS;
         bsp_gfx_done_callback();
+    }
+}
+
+/* ---- Ethernet: MAC + DMA + PHY LAN8742A (docs/07) -------------------------- */
+
+/*
+ * Kto co robi (RM0385 rozdz. 38):
+ *
+ *   PHY (LAN8742A, osobny układ obok gniazda RJ45) — warstwa fizyczna: zamienia
+ *       bity na sygnały w kablu, negocjuje z drugą stroną prędkość (10/100 Mbit/s)
+ *       i dupleks. Z mikrokontrolerem łączą go dwie magistrale:
+ *         RMII — dane ramek: 2 bity naraz w każdą stronę, zegar 50 MHz od PHY,
+ *         MDIO — wolna (2 MHz) magistrala do rejestrów konfiguracji PHY.
+ *   MAC (w mikrokontrolerze) — składa bity w ramki, liczy i sprawdza CRC,
+ *       odrzuca ramki zaadresowane do innych urządzeń.
+ *   DMA (w mikrokontrolerze, własne, nie DMA1/DMA2) — przenosi ramki między
+ *       MAC a RAM-em według listy deskryptorów.
+ *
+ * Deskryptor = „karteczka” opisująca jeden bufor: adres, rozmiar, stan i bit OWN
+ * (kto teraz ma bufor: 1 = DMA, 0 = procesor). Deskryptory tworzą pierścień —
+ * każdy wskazuje następny, ostatni wskazuje pierwszy:
+ *
+ *   odbiór:   procesor oddaje puste bufory (OWN=1) → DMA wpisuje ramkę, OWN=0
+ *             → przerwanie → procesor kopiuje ramkę i znów ustawia OWN=1
+ *   nadawanie: procesor wpisuje ramkę, OWN=1 → DMA wysyła, OWN=0 → przerwanie
+ */
+
+#define ETH_RX_BUFS      6u
+#define ETH_TX_BUFS      4u
+#define ETH_BUF_SIZE     1536u          /* > 1518 (najdłuższa ramka z CRC), wielokrotność 32 */
+
+/* Deskryptor w formacie „normalnym” (4 słowa, DMABMR.EDE = 0), tryb łańcucha. */
+typedef struct {
+    volatile uint32_t status;           /* DES0: OWN, stan, długość odebranej ramki */
+    volatile uint32_t ctrl;             /* DES1: rozmiar bufora, bity sterujące */
+    volatile uint32_t buf;              /* DES2: adres bufora */
+    volatile uint32_t next;             /* DES3: adres następnego deskryptora */
+} eth_desc_t;
+
+#define DESC_OWN         (1u << 31)     /* bufor należy do DMA */
+/* nadawanie (TDES0) */
+#define TDES0_IC         (1u << 30)     /* przerwanie po wysłaniu */
+#define TDES0_LS         (1u << 29)     /* ostatni bufor ramki */
+#define TDES0_FS         (1u << 28)     /* pierwszy bufor ramki */
+#define TDES0_TCH        (1u << 20)     /* DES3 = adres następnego deskryptora */
+/* odbiór (RDES0, RDES1) */
+#define RDES0_FL_Pos     16u            /* długość ramki razem z 4 bajtami CRC */
+#define RDES0_FL_Msk     (0x3FFFu << RDES0_FL_Pos)
+#define RDES0_ES         (1u << 15)     /* jakiś błąd (CRC, za długa, kolizja…) */
+#define RDES0_FS         (1u << 9)      /* pierwszy bufor ramki */
+#define RDES0_LS         (1u << 8)      /* ostatni bufor ramki */
+#define RDES1_RCH        (1u << 14)
+
+/* W SRAM2 bez cache (mpu_init). 160 B deskryptorów + 15 KB buforów. */
+static eth_desc_t eth_rx_desc[ETH_RX_BUFS] __attribute__((section(".nocache"), aligned(32)));
+static eth_desc_t eth_tx_desc[ETH_TX_BUFS] __attribute__((section(".nocache"), aligned(32)));
+static uint8_t eth_rx_buf[ETH_RX_BUFS][ETH_BUF_SIZE] __attribute__((section(".nocache"), aligned(32)));
+static uint8_t eth_tx_buf[ETH_TX_BUFS][ETH_BUF_SIZE] __attribute__((section(".nocache"), aligned(32)));
+
+static uint32_t eth_rx_idx, eth_tx_idx;  /* następny deskryptor do obejrzenia przez procesor */
+static uint32_t eth_phy_addr;
+static bsp_eth_link_t eth_link;
+static bsp_eth_stats_t eth_st;
+
+/* Rejestry PHY wspólne dla wszystkich układów (IEEE 802.3, rozdz. 22). */
+#define PHY_BCR          0u             /* sterowanie */
+#define PHY_BSR          1u             /* stan */
+#define PHY_ID1          2u
+#define PHY_ANAR         4u             /* co my oferujemy w autonegocjacji */
+#define PHY_ANLPAR       5u             /* co oferuje druga strona kabla */
+#define BCR_RESET        (1u << 15)
+#define BCR_AN_ENABLE    (1u << 12)
+#define BCR_AN_RESTART   (1u << 9)
+#define BSR_AN_DONE      (1u << 5)
+#define BSR_LINK         (1u << 2)
+#define AN_100FD         (1u << 8)
+#define AN_100HD         (1u << 7)
+#define AN_10FD          (1u << 6)
+
+__attribute__((weak)) void bsp_eth_rx_callback(void)
+{
+}
+
+__attribute__((weak)) void bsp_eth_tx_callback(void)
+{
+}
+
+/* Przybliżone opóźnienie przed startem schedulera (pętla ≥ 1 cykl na obrót). */
+static void delay_ms(uint32_t ms)
+{
+    for (volatile uint32_t i = 0; i < ms * 216000u; i++) { }
+}
+
+/* Errata ES0290 (2.17.5): dwa szybkie zapisy do tego samego rejestru MAC/DMA
+ * mogą się „zgubić”. Obejście jak w bibliotece ST: zapis, odczyt, przerwa, zapis. */
+static void eth_reg_write(volatile uint32_t *reg, uint32_t val)
+{
+    *reg = val;
+    (void)*reg;
+    for (volatile uint32_t i = 0; i < 1000u; i++) { }
+    *reg = val;
+}
+
+/* MDIO: adres PHY, numer rejestru, dzielnik zegara MDC (HCLK 216 MHz / 102 ≈ 2,1 MHz,
+ * norma pozwala na 2,5 MHz) i bit „busy”, który sprzęt kasuje po transakcji (~30 µs). */
+static bool mdio_wait(void)
+{
+    for (uint32_t i = 0; i < 100000u; i++)
+        if (!(ETH->MACMIIAR & ETH_MACMIIAR_MB))
+            return true;
+    return false;
+}
+
+static int mdio_read(uint32_t phy, uint32_t reg)
+{
+    ETH->MACMIIAR = (phy << 11) | (reg << 6) | ETH_MACMIIAR_CR_Div102 | ETH_MACMIIAR_MB;
+    if (!mdio_wait())
+        return -1;
+    return (int)(ETH->MACMIIDR & 0xFFFFu);
+}
+
+static bool mdio_write(uint32_t phy, uint32_t reg, uint16_t val)
+{
+    ETH->MACMIIDR = val;
+    ETH->MACMIIAR = (phy << 11) | (reg << 6) | ETH_MACMIIAR_CR_Div102
+                  | ETH_MACMIIAR_MW | ETH_MACMIIAR_MB;
+    return mdio_wait();
+}
+
+static void eth_gpio_init(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOCEN | RCC_AHB1ENR_GPIOGEN;
+    (void)RCC->AHB1ENR;
+
+    /* RMII: wszystkie piny na AF11, najszybsze zbocza (sygnały 50 MHz). */
+    static const struct { GPIO_TypeDef *port; uint8_t pin; } pins[] = {
+        { GPIOA, 1 },                   /* REF_CLK: zegar 50 MHz z PHY */
+        { GPIOA, 2 },                   /* MDIO */
+        { GPIOA, 7 },                   /* CRS_DV: „odbieram ramkę” */
+        { GPIOC, 1 },                   /* MDC: zegar MDIO */
+        { GPIOC, 4 }, { GPIOC, 5 },     /* RXD0, RXD1 */
+        { GPIOG, 11 },                  /* TX_EN */
+        { GPIOG, 13 }, { GPIOG, 14 },   /* TXD0, TXD1 */
+    };
+    for (unsigned i = 0; i < sizeof pins / sizeof pins[0]; i++)
+    {
+        gpio_set_af(pins[i].port, pins[i].pin, 11);
+        pins[i].port->OSPEEDR |= 3u << (pins[i].pin * 2);
+    }
+}
+
+static void eth_desc_init(void)
+{
+    for (uint32_t i = 0; i < ETH_RX_BUFS; i++)
+    {
+        eth_rx_desc[i].ctrl   = RDES1_RCH | ETH_BUF_SIZE;
+        eth_rx_desc[i].buf    = (uint32_t)eth_rx_buf[i];
+        eth_rx_desc[i].next   = (uint32_t)&eth_rx_desc[(i + 1u) % ETH_RX_BUFS];
+        eth_rx_desc[i].status = DESC_OWN;          /* pusty bufor czeka na ramkę */
+    }
+    for (uint32_t i = 0; i < ETH_TX_BUFS; i++)
+    {
+        eth_tx_desc[i].ctrl   = 0;
+        eth_tx_desc[i].buf    = (uint32_t)eth_tx_buf[i];
+        eth_tx_desc[i].next   = (uint32_t)&eth_tx_desc[(i + 1u) % ETH_TX_BUFS];
+        eth_tx_desc[i].status = TDES0_TCH;         /* OWN = 0: wolny, należy do procesora */
+    }
+    eth_rx_idx = eth_tx_idx = 0;
+    ETH->DMARDLAR = (uint32_t)&eth_rx_desc[0];
+    ETH->DMATDLAR = (uint32_t)&eth_tx_desc[0];
+}
+
+void bsp_eth_default_mac(uint8_t mac[6])
+{
+    /* 96-bitowy numer seryjny układu (UID) → dwa skróty FNV-1a → 5 bajtów.
+     * Pierwszy bajt 0x02: adres „lokalnie administrowany” (bit 1) i unicast
+     * (bit 0 = 0) — nie udajemy adresu żadnego producenta. */
+    const uint8_t *uid = (const uint8_t *)UID_BASE;
+    uint32_t h1 = 2166136261u, h2 = 2166136261u ^ 0x5Au;
+    for (int i = 0; i < 12; i++)
+    {
+        h1 = (h1 ^ uid[i]) * 16777619u;
+        h2 = (h2 ^ uid[11 - i]) * 16777619u;
+    }
+    mac[0] = 0x02;
+    mac[1] = (uint8_t)(h1 >> 24);
+    mac[2] = (uint8_t)(h1 >> 16);
+    mac[3] = (uint8_t)(h1 >> 8);
+    mac[4] = (uint8_t)h1;
+    mac[5] = (uint8_t)(h2 >> 24);
+}
+
+bool bsp_eth_init(const uint8_t mac[6], uint32_t nvic_prio)
+{
+    /* RMII zamiast MII wybiera się w SYSCFG, zanim ruszy zegar MAC. */
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
+    (void)RCC->APB2ENR;
+    SYSCFG->PMC |= SYSCFG_PMC_MII_RMII_SEL;
+
+    eth_gpio_init();
+    RCC->AHB1ENR |= RCC_AHB1ENR_ETHMACEN | RCC_AHB1ENR_ETHMACTXEN | RCC_AHB1ENR_ETHMACRXEN;
+    (void)RCC->AHB1ENR;
+    RCC->AHB1RSTR |= RCC_AHB1RSTR_ETHMACRST;
+    RCC->AHB1RSTR &= ~RCC_AHB1RSTR_ETHMACRST;
+
+    /* Reset programowy MAC i DMA. Kończy się dopiero, gdy z PHY przychodzi zegar
+     * REF_CLK — jeśli PHY nie działa, tu się dowiemy. */
+    ETH->DMABMR |= ETH_DMABMR_SR;
+    for (uint32_t t = 0; ETH->DMABMR & ETH_DMABMR_SR; t++)
+        if (t > 10000000u)
+            return false;
+
+    /* Szukamy PHY: pod którym z 32 adresów MDIO coś odpowiada? (na tej płytce: 0).
+     * Pusty adres czyta się jako 0xFFFF — linia MDIO ma rezystor w górę. */
+    eth_phy_addr = 32u;
+    for (uint32_t a = 0; a < 32u; a++)
+    {
+        int id = mdio_read(a, PHY_ID1);
+        if (id > 0 && id != 0xFFFF)
+        {
+            eth_phy_addr = a;
+            break;
+        }
+    }
+    if (eth_phy_addr == 32u)
+        return false;
+
+    /* Reset PHY, potem autonegocjacja: PHY sam ustali z drugą stroną najlepszy
+     * wspólny tryb. Trwa 1–3 s — wynik odbiera bsp_eth_link_poll(). */
+    mdio_write(eth_phy_addr, PHY_BCR, BCR_RESET);
+    for (uint32_t t = 0; t < 500u; t++)
+    {
+        delay_ms(1);
+        int bcr = mdio_read(eth_phy_addr, PHY_BCR);
+        if (bcr >= 0 && !(bcr & BCR_RESET))
+            break;
+    }
+    mdio_write(eth_phy_addr, PHY_BCR, BCR_AN_ENABLE | BCR_AN_RESTART);
+
+    /* MAC: nasz adres (filtr odbioru przepuszcza tylko ramki do nas i rozgłoszeniowe). */
+    ETH->MACA0HR = ((uint32_t)mac[5] << 8) | mac[4];
+    ETH->MACA0LR = ((uint32_t)mac[3] << 24) | ((uint32_t)mac[2] << 16)
+                 | ((uint32_t)mac[1] << 8) | mac[0];
+    eth_reg_write(&ETH->MACFFR, 0);     /* filtr domyślny: dokładny adres + broadcast */
+    eth_reg_write(&ETH->MACCR, 0);      /* nadajnik i odbiornik ruszą, gdy wstanie łącze */
+
+    /* DMA: paczki po 32 słowa, wyrównane; ramka trafia dalej dopiero w całości
+     * (store and forward) — wtedy sprzęt zdąży sprawdzić CRC. */
+    ETH->DMABMR = ETH_DMABMR_AAB | ETH_DMABMR_FB | ETH_DMABMR_USP
+                | ETH_DMABMR_RDP_32Beat | ETH_DMABMR_PBL_32Beat;
+    eth_desc_init();
+    eth_reg_write(&ETH->DMAOMR, ETH_DMAOMR_RSF | ETH_DMAOMR_TSF | ETH_DMAOMR_OSF);
+
+    /* Przerwania: ramka odebrana, ramka wysłana, brak wolnego bufora odbioru. */
+    ETH->DMASR  = 0x0001FFFFu;          /* skasuj stare flagi (zapis jedynek) */
+    ETH->DMAIER = ETH_DMAIER_NISE | ETH_DMAIER_RIE | ETH_DMAIER_TIE
+                | ETH_DMAIER_AISE | ETH_DMAIER_RBUIE;
+    NVIC_SetPriority(ETH_IRQn, nvic_prio);
+    NVIC_EnableIRQ(ETH_IRQn);
+
+    eth_reg_write(&ETH->DMAOMR, ETH->DMAOMR | ETH_DMAOMR_FTF);   /* opróżnij FIFO nadawania */
+    while (ETH->DMAOMR & ETH_DMAOMR_FTF) { }
+    eth_reg_write(&ETH->DMAOMR, ETH->DMAOMR | ETH_DMAOMR_ST | ETH_DMAOMR_SR);   /* start DMA */
+
+    eth_link.up = false;
+    return true;
+}
+
+void bsp_eth_link_poll(bsp_eth_link_t *link)
+{
+    /* Bit LINK w BSR „zatrzaskuje” zanik łącza: pierwszy odczyt mówi „było
+     * zerwane od ostatniego razu”, drugi — jak jest teraz. */
+    mdio_read(eth_phy_addr, PHY_BSR);
+    int bsr = mdio_read(eth_phy_addr, PHY_BSR);
+    bool up = bsr >= 0 && (bsr & BSR_LINK) && (bsr & BSR_AN_DONE);
+
+    if (up && !eth_link.up)
+    {
+        /* Wynik autonegocjacji: najlepszy tryb, który oferują obie strony. */
+        int common = mdio_read(eth_phy_addr, PHY_ANAR) & mdio_read(eth_phy_addr, PHY_ANLPAR);
+        eth_link.mbps        = (common & (AN_100FD | AN_100HD)) ? 100u : 10u;
+        eth_link.full_duplex = (common & (AN_100FD | AN_10FD)) != 0
+                            && !((common & AN_100HD) && !(common & AN_100FD));
+
+        /* MAC musi pracować w tym samym trybie co PHY (FES = 100 Mbit/s, DM = full duplex). */
+        uint32_t cr = ETH_MACCR_TE | ETH_MACCR_RE;
+        if (eth_link.mbps == 100u)
+            cr |= ETH_MACCR_FES;
+        if (eth_link.full_duplex)
+            cr |= ETH_MACCR_DM;
+        else
+            cr |= ETH_MACCR_ROD;        /* półdupleks: nie odbieraj własnych ramek */
+        eth_reg_write(&ETH->MACCR, cr);
+    }
+    eth_link.up = up;
+    *link = eth_link;
+}
+
+uint8_t *bsp_eth_tx_buffer(void)
+{
+    if (eth_tx_desc[eth_tx_idx].status & DESC_OWN)
+        return NULL;                    /* DMA jeszcze nie wysłało tego, co było tu poprzednio */
+    return eth_tx_buf[eth_tx_idx];
+}
+
+void bsp_eth_tx_send(uint32_t len)
+{
+    eth_desc_t *d = &eth_tx_desc[eth_tx_idx];
+    d->ctrl = len & 0x1FFFu;
+    __DMB();                            /* rozmiar i dane przed bitem OWN */
+    d->status = DESC_OWN | TDES0_IC | TDES0_FS | TDES0_LS | TDES0_TCH;
+    __DSB();                            /* deskryptor zapisany, zanim obudzimy DMA */
+    eth_tx_idx = (eth_tx_idx + 1u) % ETH_TX_BUFS;
+    eth_st.tx_frames++;
+
+    ETH->DMASR   = ETH_DMASR_TBUS;      /* DMA mogło się zatrzymać na pustym pierścieniu… */
+    ETH->DMATPDR = 0;                   /* …„poll demand”: sprawdź deskryptory jeszcze raz */
+}
+
+uint32_t bsp_eth_rx_frame(const uint8_t **data)
+{
+    for (;;)
+    {
+        eth_desc_t *d = &eth_rx_desc[eth_rx_idx];
+        uint32_t st = d->status;
+        if (st & DESC_OWN)
+            return 0;                   /* DMA jeszcze nic tu nie wpisało */
+        __DMB();                        /* dane bufora czytamy dopiero po bicie OWN */
+
+        /* Ramka z błędem albo rozłożona na kilka buforów (przy 1536 B nie powinno
+         * się zdarzyć): wyrzucamy i patrzymy na następną. */
+        if ((st & (RDES0_ES | RDES0_FS | RDES0_LS)) != (RDES0_FS | RDES0_LS))
+        {
+            eth_st.rx_errors++;
+            bsp_eth_rx_release();
+            continue;
+        }
+        eth_st.rx_frames++;
+        *data = eth_rx_buf[eth_rx_idx];
+        return ((st & RDES0_FL_Msk) >> RDES0_FL_Pos) - 4u;   /* bez CRC */
+    }
+}
+
+void bsp_eth_rx_release(void)
+{
+    eth_rx_desc[eth_rx_idx].status = DESC_OWN;   /* bufor wraca do DMA */
+    __DSB();
+    eth_rx_idx = (eth_rx_idx + 1u) % ETH_RX_BUFS;
+
+    /* Jeśli wszystkie bufory były zajęte, DMA stanęło (RBUS) — budzimy je. */
+    if (ETH->DMASR & ETH_DMASR_RBUS)
+        ETH->DMASR = ETH_DMASR_RBUS;
+    ETH->DMARPDR = 0;
+}
+
+void ETH_IRQHandler(void)
+{
+    uint32_t sr = ETH->DMASR;
+    ETH->DMASR = sr & 0x0001FFFFu;      /* bity 0–16 to flagi kasowane zapisem jedynki */
+
+    if (sr & (ETH_DMASR_RS | ETH_DMASR_RBUS))
+        bsp_eth_rx_callback();          /* RBUS: pierścień pełny — tym bardziej trzeba go opróżnić */
+    if (sr & ETH_DMASR_TS)
+        bsp_eth_tx_callback();
+}
+
+void bsp_eth_stats(bsp_eth_stats_t *st)
+{
+    /* Licznik ramek zgubionych przez brak bufora; odczyt go zeruje, więc sumujemy. */
+    eth_st.rx_missed += ETH->DMAMFBOCR & 0xFFFFu;
+    *st = eth_st;
+}
+
+/* ---- RNG: sprzętowy generator liczb losowych ------------------------------ */
+
+/* Szum termiczny z oscylatorów analogowych; zegar 48 MHz z PLLQ (clock_init).
+ * Nowa liczba co ~40 taktów zegara RNG. */
+uint32_t bsp_random(void)
+{
+    if (!(RNG->CR & RNG_CR_RNGEN))
+    {
+        RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;
+        (void)RCC->AHB2ENR;
+        RNG->CR = RNG_CR_RNGEN;
+    }
+    for (;;)
+    {
+        uint32_t sr = RNG->SR;
+        if (sr & (RNG_SR_SEIS | RNG_SR_CEIS))
+        {
+            RNG->SR = 0;                /* błąd źródła/zegara: skasuj i restart */
+            RNG->CR = 0;
+            RNG->CR = RNG_CR_RNGEN;
+            continue;
+        }
+        if (sr & RNG_SR_DRDY)
+            return RNG->DR;
     }
 }
