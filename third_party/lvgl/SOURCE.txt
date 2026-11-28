@@ -1,0 +1,12 @@
+Źródło: https://github.com/lvgl/lvgl (tag v9.6.0, LVGL 9.6.0), licencja MIT (LICENCE.txt).
+Skopiowane: src/, include/, lvgl.h, lvgl_private.h, lv_version.h, lv_conf_template.h — bez zmian w kodzie.
+Usunięte (żeby repo nie puchło o ~11 MB, nic z tego nie kompilujemy):
+  - pliki .c/.cpp w src/libs/ (poza tiny_ttf), src/drivers/ i sterownikach rysowania innych
+    platform w src/draw/ (nxp, renesas, vg_lite, nema_gfx, espressif, eve, sdl, opengles,
+    nanovg, sifli, dma2d),
+  - wbudowane czcionki poza lv_font_montserrat_14.c i _20.c (zapasowe ikony),
+  - pliki Kconfig.
+Nagłówki zostały wszystkie (lvgl.h dołącza je bez względu na konfigurację).
+Konfiguracja (lv_conf.h) i port na JJ OS są w gui/, nie tutaj.
+Czcionka Montserrat-Medium.ttf (gui/fonts/) pochodzi z lvgl/scripts/generators/built_in_font,
+licencja SIL OFL 1.1 (gui/fonts/OFL.txt).
