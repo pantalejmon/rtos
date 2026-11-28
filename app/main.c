@@ -186,7 +186,7 @@ static void outf(out_fn out, const char *fmt, ...)
 /* Rysuje pulpit przez `out` — na ekran albo na UART. Wołać z con_mutex. */
 static void render(out_fn out)
 {
-    outf(out, C_TITLE "=== rtos - etap 6: siec ===                         t = %lu s" C_OFF "\n",
+    outf(out, C_TITLE "=== " OS_NAME " - etap 6: siec ===                        t = %lu s" C_OFF "\n",
          (unsigned long)snap_time_s);
     outf(out, C_HEAD "%-10s %4s  %-6s %7s  %-9s %10s" C_OFF "\n",
          "zadanie", "prio", "stan", "CPU", "stos [B]", "uruchomien");
@@ -698,7 +698,7 @@ int main(void)
     bool lcd = lcd_console_init();      /* także SDRAM — bufor ramki leży w niej */
     port_init(bsp_core_clock_hz(), OS_TICK_HZ);
 
-    printf("\n=== rtos - etap 6: siec (lwIP na naszym jadrze) ===\n");
+    printf("\n=== " OS_NAME " - etap 6: siec (lwIP na naszym jadrze) ===\n");
     printf("plytka: %s, rdzen: %lu MHz, ekran: %s\n", bsp_board_name(),
            (unsigned long)(bsp_core_clock_hz() / 1000000u), lcd ? "pulpit (SDRAM OK)" : "brak");
     printf("wpisz help i Enter\n");

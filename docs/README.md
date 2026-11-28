@@ -1,6 +1,6 @@
-# Kurs: własny RTOS na Cortex-M7
+# Kurs: JJ OS — własny RTOS na Cortex-M7
 
-Ten katalog to kurs, w którym krok po kroku powstaje mały system operacyjny czasu rzeczywistego (RTOS) dla mikrokontrolera STM32F746. Każdy rozdział kończy się działającym programem na płytce STM32F746G-DISCO albo w emulatorze QEMU.
+Ten katalog to kurs, w którym krok po kroku powstaje **JJ OS**: mały system operacyjny czasu rzeczywistego (RTOS) dla mikrokontrolera STM32F746. Każdy rozdział kończy się działającym programem na płytce STM32F746G-DISCO albo w emulatorze QEMU.
 
 ![Mapa kursu](img/00_mapa_kursu.svg)
 

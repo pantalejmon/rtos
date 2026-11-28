@@ -126,7 +126,7 @@ static const char page_head[] =
     "<!doctype html><html lang=\"pl\"><head><meta charset=\"utf-8\">"
     "<meta name=\"viewport\" content=\"width=device-width\">"
     "<meta http-equiv=\"refresh\" content=\"1\">"
-    "<title>" NET_HOSTNAME "</title><style>"
+    "<title>" OS_NAME "</title><style>"
     "body{background:#111;color:#ddd;margin:16px;font:14px/1.35 monospace}"
     "pre{margin:0;overflow-x:auto}.b{font-weight:bold}"
     ".c31{color:#ff6b6b}.c32{color:#6bdc6b}.c33{color:#f2d24b}.c36{color:#5fd0e0}"

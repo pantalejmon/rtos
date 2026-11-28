@@ -28,7 +28,7 @@ BUILD = os.path.join(ROOT, "build")
 IMG_CACHE = os.path.join(BUILD, "epub-img")
 OUT = os.path.join(BUILD, "kurs-rtos.epub")
 
-TITLE = "Własny RTOS na Cortex-M7"
+TITLE = "JJ OS — własny RTOS na Cortex-M7"
 SUBTITLE = "Kurs od pętli while(1) do sterowników pod RTOS-em"
 AUTHOR = "Jan Jakubik"
 LANG = "pl"

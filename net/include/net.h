@@ -15,7 +15,7 @@
 #include "os.h"
 
 /* Nazwa płytki w sieci (DHCP: widać ją na liście urządzeń w routerze). */
-#define NET_HOSTNAME  "rtos-f746"
+#define NET_HOSTNAME  "jjos"     /* tylko litery, cyfry i '-' — bez spacji */
 
 typedef enum {
     NET_EV_NO_HW,                   /* brak Ethernetu (QEMU) albo PHY nie odpowiada */

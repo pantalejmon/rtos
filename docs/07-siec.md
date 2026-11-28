@@ -17,14 +17,14 @@
 Kabel sieciowy z gniazda RJ45 na płytce do wolnego portu **LAN** routera (nie WAN). Kabel USB ST-Link zostaje jak był. Komputer musi być w tej samej sieci: przez kabel albo Wi-Fi.
 
 ```
-=== rtos - etap 6: siec (lwIP na naszym jadrze) ===
+=== JJ OS - etap 6: siec (lwIP na naszym jadrze) ===
 plytka: STM32F746G-DISCO, rdzen: 216 MHz, ekran: pulpit (SDRAM OK)
 wpisz help i Enter
 siec: kabel podlaczony, 100 Mbit/s full duplex, pytam DHCP o adres...
 siec: adres 10.0.0.156 od DHCP -> ping 10.0.0.156 albo http://10.0.0.156/
 ```
 
-Od włączenia do pierwszej odpowiedzi na ping mijają ok. 3 sekundy. Większość tego czasu PHY dogaduje się z routerem o prędkości (autonegocjacja). Na liście urządzeń w routerze płytka widnieje jako `rtos-f746`.
+Od włączenia do pierwszej odpowiedzi na ping mijają ok. 3 sekundy. Większość tego czasu PHY dogaduje się z routerem o prędkości (autonegocjacja). Na liście urządzeń w routerze płytka widnieje jako `jjos`.
 
 ```bash
 ping 10.0.0.156                     # odpowiedzi co ~2–4 ms (przez Wi-Fi laptopa)
@@ -269,7 +269,7 @@ Najważniejsze opcje z `net/include/lwipopts.h`, każda z komentarzem w pliku:
 | `PBUF_POOL_SIZE` | 12 | bufory na odebrane ramki, po ~1,5 KB |
 | `LWIP_DHCP_DOES_ACD_CHECK` | 0 | bez sprawdzania konfliktu adresów: adres o kilka sekund szybciej |
 | `TCP_LISTEN_BACKLOG` | 1 (limit 4) | rozdz. 6 |
-| `LWIP_NETIF_HOSTNAME` | 1 | nazwa `rtos-f746` widoczna w routerze |
+| `LWIP_NETIF_HOSTNAME` | 1 | nazwa `jjos` widoczna w routerze |
 
 Pamięć po etapie 6:
 

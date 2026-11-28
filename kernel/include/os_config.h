@@ -4,6 +4,8 @@
 #ifndef OS_CONFIG_H
 #define OS_CONFIG_H
 
+#define OS_NAME               "JJ OS" /* nazwa systemu: baner, pulpit, strona www */
+
 #define OS_TICK_HZ            1000u   /* tick co 1 ms */
 
 /* Etap 2 */
