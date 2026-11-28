@@ -1,0 +1,3 @@
+Źródło: https://github.com/lwip-tcpip/lwip (tag STABLE-2_2_1_RELEASE, lwIP 2.2.1), licencja BSD (COPYING).
+Skopiowane tylko: src/core, src/api, src/include, src/netif/ethernet.c — bez zmian.
+Port na nasze jądro (sys_arch) i konfiguracja (lwipopts.h) są w net/, nie tutaj.
