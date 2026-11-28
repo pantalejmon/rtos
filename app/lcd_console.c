@@ -51,6 +51,11 @@ static uint16_t *row_ptr(uint16_t row, uint16_t col)
     return disp.fb + (uint32_t)row * LINE_H * disp.width + col * FONT6X12_WIDTH;
 }
 
+const bsp_display_t *lcd_console_display(void)
+{
+    return ready ? &disp : NULL;
+}
+
 bool lcd_console_init(void)
 {
     if (!bsp_display_init(&disp))

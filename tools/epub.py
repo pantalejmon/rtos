@@ -43,6 +43,7 @@ CHAPTERS = [  # (plik .md, tytuł w spisie treści)
     ("05-synchronizacja.md", "05. Synchronizacja"),
     ("06-sterowniki.md", "06. Sterowniki pod RTOS-em"),
     ("07-siec.md", "07. Sieć: Ethernet i lwIP"),
+    ("08-gui.md", "08. Interfejs graficzny"),
 ]
 
 ALERTS = {"TIP": "tip", "NOTE": "note", "WARNING": "warning", "IMPORTANT": "important"}
@@ -80,7 +81,11 @@ def slug(text):
 
 
 def render_png(name):
-    """SVG z docs/img → PNG 2× (192 dpi) w build/epub-img, z pamięcią podręczną."""
+    """SVG z docs/img → PNG 2× (192 dpi) w build/epub-img, z pamięcią podręczną.
+    Zrzuty ekranu (docs/img/*.png) idą bez zmian."""
+    shot = os.path.join(DOCS, "img", name + ".png")
+    if os.path.exists(shot):
+        return shot
     os.makedirs(IMG_CACHE, exist_ok=True)
     svg = os.path.join(DOCS, "img", name + ".svg")
     png = os.path.join(IMG_CACHE, name + ".png")
@@ -117,7 +122,7 @@ def render_chapter(md, src_name, images):
             for child in tok.children or []:
                 if child.type == "image":
                     src = child.attrGet("src")
-                    m = re.fullmatch(r"img/(.+)\.svg", src or "")
+                    m = re.fullmatch(r"img/(.+)\.(?:svg|png)", src or "")
                     if m:
                         images.add(m.group(1))
                         child.attrSet("src", "images/%s.png" % m.group(1))

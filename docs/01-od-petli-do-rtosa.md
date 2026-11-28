@@ -288,7 +288,7 @@ Kod dzielimy na warstwy, żeby jądro RTOS-a nie wiedziało nic o płytce. Przej
 ![Warstwy projektu](img/01_warstwy.svg)
 
 > [!NOTE]
-> **Dla dociekliwych:** warstwa `drivers/` doszła w etapie 5. Sterowniki łączą sprzęt (przez `bsp.h`) z obiektami RTOS-a (semafory, mutexy). BSP nie wie nic o RTOS-ie: o zdarzeniach informuje przez tzw. słabe funkcje (*weak callbacks*), które sterownik może nadpisać. Warstwa `net/` doszła w etapie 6: biblioteka lwIP, jej port na nasze jądro i sterownik interfejsu Ethernet.
+> **Dla dociekliwych:** warstwa `drivers/` doszła w etapie 5. Sterowniki łączą sprzęt (przez `bsp.h`) z obiektami RTOS-a (semafory, mutexy). BSP nie wie nic o RTOS-ie: o zdarzeniach informuje przez tzw. słabe funkcje (*weak callbacks*), które sterownik może nadpisać. Warstwa `net/` doszła w etapie 6: biblioteka lwIP, jej port na nasze jądro i sterownik interfejsu Ethernet. W etapie 7 tak samo doszła `gui/`: biblioteka LVGL i jej port.
 
 ### Etapy
 
@@ -298,6 +298,7 @@ Kod dzielimy na warstwy, żeby jądro RTOS-a nie wiedziało nic o płytce. Przej
 - [x] **Synchronizacja:** sekcje krytyczne przez `BASEPRI`, semafory, mutexy z dziedziczeniem priorytetu, kolejki. *(przetestowane na płytce 2026-11-27, [docs/05](05-synchronizacja.md))*
 - [x] **Sterowniki pod RTOS-em:** UART z DMA, SDRAM, ekran (LTDC + DMA2D), dotyk. *(przetestowane na płytce 2026-11-27, [docs/06](06-sterowniki.md))*
 - [x] **Sieć:** Ethernet (PHY, MAC, deskryptory DMA), stos lwIP na naszym jądrze, DHCP, ping, serwer www. *(przetestowane na płytce 2026-11-28, [docs/07](07-siec.md))*
+- [x] **Interfejs graficzny:** LVGL na naszym jądrze, ekran dotykowy z zakładkami, wykresy, zmiana priorytetów w biegu, „oscyloskop” zadań (zapis przełączeń w jądrze). *(przetestowane na płytce 2026-11-28, [docs/08](08-gui.md))*
 - [ ] **Dodatki:** MPU, wykrywanie przepełnienia stosu, tickless idle, statystyki obciążenia CPU.
 
 ### Narzędzia
@@ -312,6 +313,7 @@ Linux, CLion, kompilator `arm-none-eabi-gcc`, OpenOCD do wgrywania i debugowania
 4. **[05 — Synchronizacja](05-synchronizacja.md).**
 5. **[06 — Sterowniki pod RTOS-em](06-sterowniki.md):** UART z DMA, SDRAM, DMA2D, dotyk.
 6. **[07 — Sieć](07-siec.md):** Ethernet, lwIP, DHCP, serwer www.
+7. **[08 — Interfejs graficzny](08-gui.md):** LVGL, dotyk, wykresy, „oscyloskop” zadań.
 
 ---
 

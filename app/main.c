@@ -1,17 +1,18 @@
 /*
- * main.c — etap 6: sieć (docs/07). Bazą jest demo etapów 4–5 (docs/05, docs/06).
+ * main.c — etap 7: interfejs graficzny (docs/08). Bazą są dema etapów 4–6.
  *
  * Zadania (większy priorytet = ważniejsze):
  *   tcpip     8  wątek lwIP: ARP, IP, ping, DHCP, TCP (tworzy go lwIP, net/sys_arch.c)
  *   eth       7  ramki z Ethernetu → lwIP, stan kabla (net/net.c)
- *   top       6  co sekundę zbiera statystyki i rysuje pulpit na ekranie
+ *   top       6  co sekundę zbiera statystyki do migawki (GUI, www, komenda `top`)
  *   wysoki    5  ┐ inwersja priorytetów: niski bierze mutex `zasob`, wysoki chce
- *   sredni    3  │ go chwilę później, a sredni w tym czasie liczy 200 ms. Pulpit
+ *   sredni    3  │ go chwilę później, a sredni w tym czasie liczy (domyślnie 200 ms). GUI
  *   niski     1  ┘ pokazuje, jak długo wysoki czekał — z dziedziczeniem i bez
  *   konsola   4  odbiera bajty (sterownik console: przerwanie → kolejka), składa linie, komendy
  *   przycisk  4  czeka na semafor od przerwania przycisku B1
  *   dotyk     4  czeka na przerwanie od kontrolera dotyku, czyta pozycję przez I2C
  *   www       4  serwer HTTP na porcie 80: ten sam pulpit w przeglądarce (app/www.c)
+ *   gui       4  LVGL: ekran dotykowy z zakładkami (app/ui/, docs/08)
  *   led       2  miga LD1
  *   idle      0  (jądro)
  *
@@ -21,7 +22,7 @@
  *   con_mutex   mutex: UART (printf), ekran i migawka statystyk — jeden piszący naraz
  *   res_mutex   mutex: „wspólny zasób” w scenariuszu inwersji
  *
- * Ekran to pulpit (rysuje go tylko top), UART to konsola: wpisz `help`.
+ * Ekran należy do zadania gui (LVGL), UART to konsola: wpisz `help`.
  * printf idzie przez DMA (drivers/console.c) — komenda `bench` pokazuje różnicę.
  * Ekran: bufor RGB565 w SDRAM, czyszczenie i przewijanie przez DMA2D
  * (drivers/display.c), kolory przez sekwencje ANSI — te same widać w terminalu.
@@ -29,8 +30,10 @@
  */
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "app.h"
 #include "bsp.h"
 #include "console.h"
 #include "display.h"
@@ -40,6 +43,7 @@
 #include "os.h"
 #include "port.h"
 #include "touch.h"
+#include "ui.h"
 #include "www.h"
 
 #define SMALL_STACK_WORDS   256u        /* 1 KB */
@@ -52,26 +56,29 @@
 #define PRIO_BUTTON         4u
 #define PRIO_TOUCH          4u
 #define PRIO_WWW            4u
+#define PRIO_GUI            4u          /* nad sredni: liczenie sredniego nie zamraża ekranu */
+#define GUI_STACK_WORDS     4096u       /* 16 KB: LVGL rysuje rekurencyjnie (kontrolki w kontrolkach);
+                                         * przy 8 KB zostawało < 1,5 KB zapasu (docs/08) */
+#define GUI_HEAP_BYTES      (2u * 1024u * 1024u)   /* sterta LVGL w SDRAM: kontrolki, litery (docs/08) */
 #define PRIO_MID            3u
 #define PRIO_LED            2u
 #define PRIO_LOW            1u
 
 /* Scenariusz inwersji: w każdej sekundzie, w ms od jej początku. */
-#define INV_LOW_AT          500u        /* niski bierze mutex i trzyma go 50 ms */
-#define INV_HIGH_AT         510u        /* wysoki chce ten sam mutex */
-#define INV_MID_AT          520u        /* sredni liczy 200 ms, mutexu nie potrzebuje */
-#define INV_LOW_HOLD_MS     50u
-#define INV_MID_BUSY_MS     200u
+/* Momenty scenariusza (INV_*) są w app.h — „oscyloskop” w GUI też ich używa. */
+volatile uint32_t app_mid_busy_ms   = 0u;      /* 0 = sredni nic nie liczy; suwak w Ustawieniach */
+volatile uint32_t app_led_toggle_ms = 500u;
 
 /* ---- Zadania i obiekty ---------------------------------------------------- */
 
-static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, mid_tcb, led_tcb, low_tcb;
+static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, gui_tcb, mid_tcb, led_tcb, low_tcb;
 
 static uint32_t top_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t console_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t button_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t touch_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t www_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
+static uint32_t gui_stack[GUI_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t high_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t mid_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t led_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
@@ -115,13 +122,37 @@ void bsp_button_callback(void)
 /* ---- Statystyki i pulpit --------------------------------------------------- */
 
 static tcb_t *const app_tasks[] = {
-    &top_tcb, &high_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &mid_tcb, &led_tcb, &low_tcb,
+    &top_tcb, &high_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &gui_tcb, &mid_tcb, &led_tcb,
+    &low_tcb,
 };
 enum {
     N_APP   = sizeof app_tasks / sizeof app_tasks[0],
     N_NET   = 2,                        /* eth, tcpip */
     N_TASKS = N_APP + N_NET + 1,        /* + idle */
 };
+
+/* SDRAM za buforem ramki: najpierw GUI_HEAP_BYTES na stertę LVGL, reszta wolna
+ * (memtest, pulpit). NULL = brak SDRAM. */
+static void *ext_ram_gui(size_t *size)
+{
+    size_t total;
+    uint8_t *p = bsp_ext_ram(&total);
+    *size = p != NULL && total > GUI_HEAP_BYTES ? GUI_HEAP_BYTES : 0u;
+    return *size ? p : NULL;
+}
+
+static void *ext_ram_free(size_t *size)
+{
+    size_t total;
+    uint8_t *p = bsp_ext_ram(&total);
+    if (p == NULL || total <= GUI_HEAP_BYTES)
+    {
+        *size = 0;
+        return NULL;
+    }
+    *size = total - GUI_HEAP_BYTES;
+    return p + GUI_HEAP_BYTES;
+}
 
 /* i-ty wiersz tabeli zadań: najpierw sieć (najwyższe priorytety), potem
  * aplikacja, na końcu idle. NULL = zadanie jeszcze nie istnieje (np. tcpip
@@ -135,16 +166,11 @@ static const tcb_t *task_row(unsigned i)
     return os_idle_task();
 }
 
-typedef struct {
-    const char *name;                   /* NULL = wiersz pusty (zadania nie ma) */
-    uint8_t     prio;
-    const char *state;
-    uint32_t    permille;               /* udział w CPU w ostatniej sekundzie, ‰; UINT32_MAX = brak pomiaru */
-    uint32_t    stack_used, stack_size, runs;
-} row_t;
+_Static_assert(N_TASKS <= APP_MAX_TASKS, "migawka (app.h) ma za mało wierszy");
 
-/* Migawka z ostatniej sekundy. Pisze ją top, czyta też konsola (komenda `top`). Chroni con_mutex. */
-static row_t    snap[N_TASKS];
+/* Migawka z ostatniej sekundy. Pisze ją top, czytają: GUI (app_snapshot),
+ * www i konsola (komenda `top`). Chroni con_mutex. */
+static app_task_row_t snap[N_TASKS];
 static uint32_t snap_time_s, snap_switches, snap_late;
 static net_info_t snap_net;
 
@@ -171,7 +197,6 @@ static const char *state_name(const tcb_t *t)
 typedef void (*out_fn)(const char *s);
 
 static void out_uart(const char *s) { fputs(s, stdout); }
-static void out_lcd(const char *s)  { lcd_console_write(s, strlen(s)); }
 
 static void outf(out_fn out, const char *fmt, ...)
 {
@@ -186,13 +211,13 @@ static void outf(out_fn out, const char *fmt, ...)
 /* Rysuje pulpit przez `out` — na ekran albo na UART. Wołać z con_mutex. */
 static void render(out_fn out)
 {
-    outf(out, C_TITLE "=== " OS_NAME " - etap 6: siec ===                        t = %lu s" C_OFF "\n",
+    outf(out, C_TITLE "=== " OS_NAME " - etap 7: GUI ===                         t = %lu s" C_OFF "\n",
          (unsigned long)snap_time_s);
     outf(out, C_HEAD "%-10s %4s  %-6s %7s  %-9s %10s" C_OFF "\n",
          "zadanie", "prio", "stan", "CPU", "stos [B]", "uruchomien");
     for (unsigned i = 0; i < N_TASKS; i++)
     {
-        const row_t *r = &snap[i];
+        const app_task_row_t *r = &snap[i];
         if (r->name == NULL)
             continue;
         char cpu[24];
@@ -202,16 +227,16 @@ static void render(out_fn out)
             snprintf(cpu, sizeof cpu, "%lu.%lu%%",
                      (unsigned long)(r->permille / 10u), (unsigned long)(r->permille % 10u));
         bool hot = r->permille != UINT32_MAX && r->permille >= 100u && i != N_TASKS - 1u;  /* >= 10%, nie idle */
-        bool run = strcmp(r->state, "dziala") == 0;
+        bool run = r->state == OS_TASK_RUNNING;
         outf(out, "%-10s %4u  %s%-6s%s %s%7s%s  %4lu/%-4lu %10lu\n", r->name, r->prio,
-             run ? C_RUN : "", r->state, run ? C_OFF : "",
+             run ? C_RUN : "", r->state_name, run ? C_OFF : "",
              hot ? C_HOT : "", cpu, hot ? C_OFF : "",
              (unsigned long)r->stack_used, (unsigned long)r->stack_size, (unsigned long)r->runs);
     }
     outf(out, "przelaczen/s: %lu   spoznienie top: %lu ms\n",
          (unsigned long)snap_switches, (unsigned long)snap_late);
     outf(out, C_SECT "inwersja" C_OFF " (dziedziczenie %s): wysoki czekal na mutex %lu ms (max %lu)\n",
-         OS_MUTEX_PRIO_INHERITANCE ? "wl." : "WYL.",
+         os_mutex_inheritance() ? "wl." : "WYL.",
          (unsigned long)high_wait_last, (unsigned long)high_wait_max);
     outf(out, C_SECT "uart" C_OFF ": %lu B, zgubione %lu/%lu, ostatnia linia \"%.24s\"\n",
          (unsigned long)rx_bytes, (unsigned long)console_rx_dropped(),
@@ -222,9 +247,12 @@ static void render(out_fn out)
          touch_status, touch_x, touch_y, touch_points, (unsigned long)touch_presses,
          (unsigned long)touch_irq_count(), (unsigned long)touch_errors);
     size_t ext;
-    bsp_ext_ram(&ext);
-    outf(out, C_SECT "ekran" C_OFF ": RGB565 w SDRAM (wolne %lu KB), DMA2D: %lu operacji\n",
-         (unsigned long)(ext / 1024u), (unsigned long)display_hw_ops());
+    ext_ram_free(&ext);
+    uint32_t fps, rp;
+    ui_perf(&fps, &rp);
+    outf(out, C_SECT "ekran" C_OFF ": LVGL %lu kl./s, rysowanie %lu.%lu%% CPU, DMA2D %lu op., wolna SDRAM %lu KB\n",
+         (unsigned long)fps, (unsigned long)(rp / 10u), (unsigned long)(rp % 10u),
+         (unsigned long)display_hw_ops(), (unsigned long)(ext / 1024u));
 
     const net_info_t *n = &snap_net;
     if (!n->hw)
@@ -274,18 +302,22 @@ static void top_task(void *arg)
         for (unsigned i = 0; i < N_TASKS; i++)
         {
             const tcb_t *t = task_row(i);
-            row_t *r = &snap[i];
+            app_task_row_t *r = &snap[i];
             if (t == NULL)
             {
+                r->tcb  = NULL;
                 r->name = NULL;
                 continue;
             }
             uint32_t cyc = t->run_cycles - prev_cycles[i];
             prev_cycles[i] = t->run_cycles;
 
+            r->tcb        = t;
             r->name       = t->name;
             r->prio       = t->prio;
-            r->state      = state_name(t);
+            r->base_prio  = t->base_prio;
+            r->state      = t->state;
+            r->state_name = state_name(t);
             r->permille   = total ? (uint32_t)((uint64_t)cyc * 1000u / total) : UINT32_MAX;
             r->stack_used = (t->stack_words - os_task_stack_unused(t)) * 4u;
             r->stack_size = t->stack_words * 4u;
@@ -295,12 +327,25 @@ static void top_task(void *arg)
         snap_switches = sw - prev_sw;
         snap_late     = late;
         prev_sw = sw;
-
-        lcd_console_home();             /* ekran: pulpit odświeżany w miejscu */
-        render(out_lcd);
-        lcd_console_clear_below();
         con_unlock();
     }
+}
+
+void app_snapshot(app_snapshot_t *s)
+{
+    con_lock();
+    s->time_s   = snap_time_s;
+    s->n_tasks  = N_TASKS;
+    memcpy(s->task, snap, sizeof snap);
+    s->switches = snap_switches;
+    s->late_ms  = snap_late;
+    s->high_wait_last = high_wait_last;
+    s->high_wait_max  = high_wait_max;
+    s->net      = snap_net;
+    s->www_requests   = www_requests();
+    s->touch_presses  = touch_presses;
+    s->button_presses = button_presses;
+    con_unlock();
 }
 
 /* ---- Inwersja priorytetów -------------------------------------------------- */
@@ -345,7 +390,7 @@ static void mid_task(void *arg)
     os_delay_until(&wake, 0);
     for (;;)
     {
-        busy_ms(INV_MID_BUSY_MS);       /* nie potrzebuje mutexu, ale ma priorytet wyższy niż niski */
+        busy_ms(app_mid_busy_ms);       /* nie potrzebuje mutexu, ale ma priorytet wyższy niż niski */
         os_delay_until(&wake, 1000);
     }
 }
@@ -357,7 +402,7 @@ static void mid_task(void *arg)
 static void memtest(void)
 {
     size_t size;
-    volatile uint32_t *m = bsp_ext_ram(&size);
+    volatile uint32_t *m = ext_ram_free(&size);
     if (m == NULL)
     {
         con_lock();
@@ -518,9 +563,13 @@ static void handle_line(const char *line, uint32_t chars)
                "  reset  zeruj max czasu czekania w inwersji\n"
                "  bench  wyslij 1,5 KB przez DMA i zmierz zajetosc procesora\n"
                "  bench poll  to samo, znak po znaku (odpytywanie)\n"
-               "  memtest  zapisz i sprawdz cala wolna SDRAM\n"
+               "  memtest  zapisz i sprawdz wolna SDRAM (bez sterty GUI)\n"
                "  i2cscan  ktore adresy odpowiadaja na magistrali I2C\n"
                "  net    stan sieci: adres IP, lacze, liczniki ramek\n"
+               "  tab N  pokaz zakladke N na ekranie (0 Start ... 5 Ustawienia)\n"
+               "  nagraj  oscyloskop: nagraj 480-800 ms najblizszej sekundy\n"
+               "  sredni N  zadanie sredni liczy N ms na sekunde (0-800; inwersja)\n"
+               "  dziedziczenie 0|1  wylacz / wlacz dziedziczenie priorytetu\n"
                "  help   ta pomoc\n"
                "inne linie: echo z liczba znakow (test, czy nic nie ginie)\n");
     }
@@ -551,6 +600,28 @@ static void handle_line(const char *line, uint32_t chars)
             }
         }
         printf(found ? "\n" : " nikt nie odpowiada\n");
+    }
+    else if (strncmp(line, "tab ", 4) == 0 && line[4] >= '0' && line[4] <= '9')
+    {
+        ui_show_tab((unsigned)(line[4] - '0'));
+        printf("ekran: zakladka %c\n", line[4]);
+    }
+    else if (strcmp(line, "nagraj") == 0)
+    {
+        ui_show_tab(3);
+        ui_scope_record();
+        printf("oscyloskop: nagrywam\n");
+    }
+    else if (strncmp(line, "sredni ", 7) == 0)
+    {
+        unsigned long ms = strtoul(line + 7, NULL, 10);
+        app_mid_busy_ms = ms > 800u ? 800u : (uint32_t)ms;
+        printf("sredni: %lu ms na sekunde\n", (unsigned long)app_mid_busy_ms);
+    }
+    else if (strcmp(line, "dziedziczenie 0") == 0 || strcmp(line, "dziedziczenie 1") == 0)
+    {
+        os_mutex_set_inheritance(line[14] == '1');
+        printf("dziedziczenie priorytetu: %s\n", os_mutex_inheritance() ? "wlaczone" : "WYLACZONE");
     }
     else if (strcmp(line, "net") == 0)
     {
@@ -659,7 +730,7 @@ static void touch_task(void *arg)
         /* Bez dotyku: śpij do przerwania (najwyżej 200 ms — na wypadek zgubionego
          * zbocza). W trakcie dotyku: czytaj co 20 ms, żeby śledzić ruch palca. */
         uint8_t prev = st.points;
-        touch_wait(prev ? 20u : 200u);
+        touch_wait(prev ? 10u : 200u);  /* palec na ekranie: 100 odczytów/s — płynne przewijanie */
         if (!touch_read(&st))
         {
             touch_errors++;
@@ -672,11 +743,27 @@ static void touch_task(void *arg)
             touch_presses++;
         touch_x = st.x;
         touch_y = st.y;
-
-        con_lock();                     /* ślad palca na ekranie (zniknie przy odświeżeniu) */
-        lcd_console_dot(st.x, st.y, BSP_RGB(255, 60, 255));
-        con_unlock();
     }
+}
+
+void app_print(const char *s)
+{
+    con_lock();
+    fputs(s, stdout);
+    con_unlock();
+}
+
+/* Dla GUI (wołane z zadania gui): ostatni stan odczytany przez zadanie dotyk. */
+bool app_touch(int32_t *x, int32_t *y)
+{
+    if (touch_points == 0u)
+        return false;
+    /* Kontroler zgłasza przy samej krawędzi trochę za dużo (np. y = 279 przy
+     * 272 liniach), a LVGL takie punkty odrzuca — dotyk paska zakładek
+     * by ginął. Obcinamy do ekranu. */
+    *x = touch_x < 480u ? touch_x : 479;
+    *y = touch_y < 272u ? touch_y : 271;
+    return true;
 }
 
 static void led_task(void *arg)
@@ -685,7 +772,7 @@ static void led_task(void *arg)
     for (;;)
     {
         bsp_led_toggle();
-        os_delay(500);
+        os_delay(app_led_toggle_ms);    /* zmienia się z ekranu Ustawienia */
     }
 }
 
@@ -698,11 +785,11 @@ int main(void)
     bool lcd = lcd_console_init();      /* także SDRAM — bufor ramki leży w niej */
     port_init(bsp_core_clock_hz(), OS_TICK_HZ);
 
-    printf("\n=== " OS_NAME " - etap 6: siec (lwIP na naszym jadrze) ===\n");
+    printf("\n=== " OS_NAME " - etap 7: interfejs graficzny (LVGL) ===\n");
     printf("plytka: %s, rdzen: %lu MHz, ekran: %s\n", bsp_board_name(),
            (unsigned long)(bsp_core_clock_hz() / 1000000u), lcd ? "pulpit (SDRAM OK)" : "brak");
     printf("wpisz help i Enter\n");
-    lcd_console_mirror(false);          /* od teraz ekran rysuje tylko top */
+    lcd_console_mirror(false);          /* od teraz ekran należy do zadania gui */
 
     console_init(PORT_MAX_SYSCALL_PRIO);   /* UART: odbiór na przerwaniu, nadawanie przez DMA */
     i2c_init(PORT_MAX_SYSCALL_PRIO);       /* I2C3 + linia INT dotyku */
@@ -716,6 +803,10 @@ int main(void)
     os_task_create(&button_tcb,  "przycisk", button_task,  NULL, PRIO_BUTTON,  button_stack,  BIG_STACK_WORDS);
     os_task_create(&touch_tcb,   "dotyk",    touch_task,   NULL, PRIO_TOUCH,   touch_stack,   SMALL_STACK_WORDS);
     os_task_create(&www_tcb,     "www",      www_task,     (void *)www_page, PRIO_WWW, www_stack, BIG_STACK_WORDS);
+    static ui_config_t ui_cfg;
+    ui_cfg.disp = lcd_console_display();
+    ui_cfg.heap = ext_ram_gui(&ui_cfg.heap_size);
+    os_task_create(&gui_tcb,     "gui",      ui_task,      &ui_cfg,      PRIO_GUI,     gui_stack,     GUI_STACK_WORDS);
     os_task_create(&mid_tcb,     "sredni",   mid_task,     NULL, PRIO_MID,     mid_stack,     SMALL_STACK_WORDS);
     os_task_create(&led_tcb,     "led",      led_task,     NULL, PRIO_LED,     led_stack,     SMALL_STACK_WORDS);
     os_task_create(&low_tcb,     "niski",    low_task,     NULL, PRIO_LOW,     low_stack,     SMALL_STACK_WORDS);

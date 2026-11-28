@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="400" viewBox="0 0 980 400">
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs>
+<rect x="0" y="0" width="980" height="400" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Potok rysowania: procesor i DMA2D pracują naraz</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">LVGL rysuje fragment ekranu do bufora, DMA2D kopiuje go do bufora ramki</text>
+<rect x="30" y="100" width="190" height="70" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="125" y="121.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">LVGL (procesor)</text>
+<text x="125" y="138.3" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">rysuje do bufora A lub B</text>
+<text x="125" y="154.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SRAM1, z cache</text>
+<rect x="395" y="100" width="190" height="70" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="490" y="121.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">DMA2D</text>
+<text x="490" y="138.3" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kopiuje fragment</text>
+<text x="490" y="154.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">przerwanie na końcu</text>
+<rect x="760" y="100" width="190" height="70" rx="8" fill="#ececec" stroke="#7a7a7a" stroke-width="1.5"/>
+<text x="855" y="121.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#1f2328">bufor ramki</text>
+<text x="855" y="138.3" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SDRAM, bez cache</text>
+<text x="855" y="154.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">czyta go LTDC → panel</text>
+<line x1="220" y1="135" x2="393" y2="135" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="306" y="126" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">flush_cb</text>
+<text x="306" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#57606a">clean D-cache</text>
+<line x1="585" y1="135" x2="758" y2="135" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<text x="30" y="247" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#1f2328">procesor</text>
+<text x="30" y="297" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="bold" fill="#1f2328">DMA2D</text>
+<rect x="130" y="225" width="144" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="202" y="244.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">rysuj A</text>
+<rect x="280" y="275" width="110" height="34" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="335" y="294.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kopiuj A</text>
+<rect x="280" y="225" width="144" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="352" y="244.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">rysuj B</text>
+<rect x="430" y="275" width="110" height="34" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="485" y="294.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kopiuj B</text>
+<rect x="430" y="225" width="144" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="502" y="244.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">rysuj A</text>
+<rect x="580" y="275" width="110" height="34" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="635" y="294.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kopiuj A</text>
+<rect x="580" y="225" width="144" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="652" y="244.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">rysuj B</text>
+<rect x="730" y="275" width="110" height="34" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="785" y="294.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kopiuj B</text>
+<text x="490" y="345" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">Bez kopiowania w tle procesor czekałby na każdą kopię. Teraz czeka tylko wtedy,</text>
+<text x="490" y="363" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">gdy chce bufor, którego DMA2D jeszcze nie skończył — i to na semaforze, nie w pętli.</text>
+</svg>

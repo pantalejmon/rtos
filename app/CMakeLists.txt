@@ -2,14 +2,25 @@ add_executable(rtos
     main.c
     lcd_console.c
     www.c
+    ui/ui.c
+    ui/ui_home.c
+    ui/ui_tasks.c
+    ui/ui_charts.c
+    ui/ui_scope.c
+    ui/ui_net.c
+    ui/ui_settings.c
     ${PROJECT_SOURCE_DIR}/third_party/font6x12/font6x12.c
 )
 set_target_properties(rtos PROPERTIES SUFFIX ".elf")
-target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x12)
+
+# Ekrany GUI wołają LVGL setki razy na klatkę — z -O2 także w wersji Debug (docs/08).
+set_source_files_properties(ui/ui.c ui/ui_home.c ui/ui_tasks.c ui/ui_charts.c ui/ui_scope.c ui/ui_net.c
+                            ui/ui_settings.c PROPERTIES COMPILE_OPTIONS "-O2")
+target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x12 ${CMAKE_CURRENT_SOURCE_DIR} ui)
 
 # Każda biblioteka OBJECT musi być wymieniona wprost: zależność przechodnia
 # (kernel → port) przekazuje tylko nagłówki, a nie pliki .o.
-target_link_libraries(rtos PRIVATE net drivers kernel port bsp)
+target_link_libraries(rtos PRIVATE gui net drivers kernel port bsp)
 
 target_link_options(rtos PRIVATE
     -T${RTOS_LINKER_SCRIPT}

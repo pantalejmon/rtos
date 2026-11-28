@@ -12,7 +12,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "bsp.h"
+
 bool lcd_console_init(void);
+
+/* Bufor ramki uruchomiony przez lcd_console_init() — np. dla LVGL (docs/08).
+ * NULL = brak ekranu. */
+const bsp_display_t *lcd_console_display(void);
 void lcd_console_write(const char *buf, size_t len);
 
 /* Odświeżanie w miejscu zamiast przewijania (podgląd zadań, docs/04):

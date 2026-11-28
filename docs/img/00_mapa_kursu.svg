@@ -3,62 +3,70 @@
 <rect x="0" y="0" width="1030" height="330" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
 <text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Mapa kursu: od pętli while(1) do własnego RTOS-a</text>
 <text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">każdy etap działa na płytce i dokłada jedną rzecz</text>
-<rect x="24" y="110" width="128" height="150" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
-<text x="88" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">superloop</text>
-<text x="88" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">→ zadania</text>
-<text x="88" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">→ scheduler</text>
-<circle cx="88" cy="110" r="20" fill="#c9a100" stroke="#c9a100" stroke-width="1.5"/>
-<text x="88" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">01</text>
-<text x="88" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Idea</text>
-<line x1="154" y1="185" x2="163" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="166" y="110" width="128" height="150" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
-<text x="230" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">reset → main()</text>
-<text x="230" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">zegar 216 MHz</text>
-<text x="230" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">printf przez UART</text>
-<circle cx="230" cy="110" r="20" fill="#d24b45" stroke="#d24b45" stroke-width="1.5"/>
-<text x="230" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">02</text>
-<text x="230" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Pierwszy start</text>
-<line x1="296" y1="185" x2="305" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="308" y="110" width="128" height="150" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
-<text x="372" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">stos zadania</text>
-<text x="372" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">SVC, PendSV</text>
-<text x="372" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">round-robin</text>
-<circle cx="372" cy="110" r="20" fill="#db7f1a" stroke="#db7f1a" stroke-width="1.5"/>
-<text x="372" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">03</text>
-<text x="372" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Przełączanie</text>
-<line x1="438" y1="185" x2="447" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="450" y="110" width="128" height="150" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
-<text x="514" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">bitmapa + CLZ</text>
-<text x="514" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">os_delay</text>
-<text x="514" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">zadanie idle</text>
-<circle cx="514" cy="110" r="20" fill="#2e9b4f" stroke="#2e9b4f" stroke-width="1.5"/>
-<text x="514" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">04</text>
-<text x="514" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Priorytety</text>
-<line x1="580" y1="185" x2="589" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="592" y="110" width="128" height="150" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
-<text x="656" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">semafor, mutex</text>
-<text x="656" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">kolejka</text>
-<text x="656" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">inwersja prio.</text>
-<circle cx="656" cy="110" r="20" fill="#2e9b4f" stroke="#2e9b4f" stroke-width="1.5"/>
-<text x="656" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">05</text>
-<text x="656" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Synchronizacja</text>
-<line x1="722" y1="185" x2="731" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="734" y="110" width="128" height="150" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
-<text x="798" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">UART z DMA</text>
-<text x="798" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">SDRAM, DMA2D</text>
-<text x="798" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">dotyk (I2C)</text>
-<circle cx="798" cy="110" r="20" fill="#7a55d3" stroke="#7a55d3" stroke-width="1.5"/>
-<text x="798" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">06</text>
-<text x="798" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Sterowniki</text>
-<line x1="864" y1="185" x2="873" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
-<rect x="876" y="110" width="128" height="150" rx="8" fill="#d6f2ef" stroke="#1f8a83" stroke-width="1.5"/>
-<text x="940" y="170.375" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">Ethernet + DMA</text>
-<text x="940" y="187.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">lwIP na jądrze</text>
-<text x="940" y="205.475" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">ping, DHCP, www</text>
-<circle cx="940" cy="110" r="20" fill="#1f8a83" stroke="#1f8a83" stroke-width="1.5"/>
-<text x="940" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">07</text>
-<text x="940" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Sieć</text>
-<rect x="410" y="280" width="300" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
-<text x="560" y="299.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">03a: dygresja — konsola na ekranie LCD</text>
-<line x1="560" y1="280" x2="372" y2="262" stroke="#57606a" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#m0)"/>
+<rect x="24" y="110" width="114" height="150" rx="8" fill="#fff4c2" stroke="#c9a100" stroke-width="1.5"/>
+<text x="81" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">superloop</text>
+<text x="81" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">→ zadania</text>
+<text x="81" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">→ scheduler</text>
+<circle cx="81" cy="110" r="20" fill="#c9a100" stroke="#c9a100" stroke-width="1.5"/>
+<text x="81" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">01</text>
+<text x="81" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Idea</text>
+<line x1="140" y1="185" x2="146" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="149" y="110" width="114" height="150" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
+<text x="206" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">reset → main()</text>
+<text x="206" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">zegar 216 MHz</text>
+<text x="206" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">printf przez UART</text>
+<circle cx="206" cy="110" r="20" fill="#d24b45" stroke="#d24b45" stroke-width="1.5"/>
+<text x="206" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">02</text>
+<text x="206" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Pierwszy start</text>
+<line x1="265" y1="185" x2="271" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="274" y="110" width="114" height="150" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="331" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">stos zadania</text>
+<text x="331" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SVC, PendSV</text>
+<text x="331" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">round-robin</text>
+<circle cx="331" cy="110" r="20" fill="#db7f1a" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="331" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">03</text>
+<text x="331" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Przełączanie</text>
+<line x1="390" y1="185" x2="396" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="399" y="110" width="114" height="150" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="456" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">bitmapa + CLZ</text>
+<text x="456" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">os_delay</text>
+<text x="456" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">zadanie idle</text>
+<circle cx="456" cy="110" r="20" fill="#2e9b4f" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="456" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">04</text>
+<text x="456" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Priorytety</text>
+<line x1="515" y1="185" x2="521" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="524" y="110" width="114" height="150" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="581" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">semafor, mutex</text>
+<text x="581" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kolejka</text>
+<text x="581" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">inwersja prio.</text>
+<circle cx="581" cy="110" r="20" fill="#2e9b4f" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="581" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">05</text>
+<text x="581" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Synchronizacja</text>
+<line x1="640" y1="185" x2="646" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="649" y="110" width="114" height="150" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="706" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">UART z DMA</text>
+<text x="706" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">SDRAM, DMA2D</text>
+<text x="706" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">dotyk (I2C)</text>
+<circle cx="706" cy="110" r="20" fill="#7a55d3" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="706" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">06</text>
+<text x="706" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Sterowniki</text>
+<line x1="765" y1="185" x2="771" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="774" y="110" width="114" height="150" rx="8" fill="#d6f2ef" stroke="#1f8a83" stroke-width="1.5"/>
+<text x="831" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">Ethernet + DMA</text>
+<text x="831" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">lwIP na jądrze</text>
+<text x="831" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">ping, DHCP, www</text>
+<circle cx="831" cy="110" r="20" fill="#1f8a83" stroke="#1f8a83" stroke-width="1.5"/>
+<text x="831" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">07</text>
+<text x="831" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Sieć</text>
+<line x1="890" y1="185" x2="896" y2="185" stroke="#57606a" stroke-width="1.6" marker-end="url(#m0)"/>
+<rect x="899" y="110" width="114" height="150" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="956" y="171.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">LVGL, dotyk</text>
+<text x="956" y="187.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">wykresy</text>
+<text x="956" y="203.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">„oscyloskop”</text>
+<circle cx="956" cy="110" r="20" fill="#3b78d8" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="956" y="116" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#ffffff">08</text>
+<text x="956" y="154" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#1f2328">Grafika</text>
+<rect x="359" y="280" width="300" height="34" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="509" y="299.925" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="normal" fill="#1f2328">03a: dygresja — konsola na ekranie LCD</text>
+<line x1="509" y1="280" x2="331" y2="262" stroke="#57606a" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#m0)"/>
 </svg>

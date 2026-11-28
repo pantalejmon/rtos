@@ -98,20 +98,26 @@ typedef struct {
  * SDRAM nie przeszła testu. */
 bool bsp_display_init(bsp_display_t *disp);
 
-/* Po zapisie procesora do bufora ramki, przed DMA2D/LTDC: upewnij się, że dane
- * są w pamięci (bariera; przy buforze w keszowalnym RAM-ie — clean D-cache). */
+/* Po zapisie procesora do bufora, który przeczyta DMA2D albo LTDC: upewnij się,
+ * że dane są w pamięci. Bufor ramki w SDRAM jest bez cache (wystarczy bariera),
+ * ale np. bufory rysowania LVGL w SRAM1 są za D-cache (clean, docs/08). */
 void bsp_display_flush(const void *addr, size_t len);
 
-/* Wolna pamięć zewnętrzna (SDRAM za buforem ramki). NULL = brak. */
+/* Podświetlenie ekranu (wygaszanie po bezczynności, docs/08). */
+void bsp_display_backlight(bool on);
+
+/* Wolna pamięć zewnętrzna (SDRAM za buforem ramki, z cache). NULL = brak. */
 void *bsp_ext_ram(size_t *size);
 
 /* ---- Akcelerator 2D (DMA2D na F746) — wołać przez drivers/display.c ------
  * *_start zleca operację i wraca od razu; koniec → bsp_gfx_done_callback()
- * w przerwaniu. Prostokąt: w × h pikseli, stride = szerokość całego bufora. */
+ * w przerwaniu. Prostokąt: w × h pikseli, stride = szerokość całego bufora
+ * w pikselach (przy kopiowaniu osobno dla celu i źródła). */
 bool bsp_gfx_available(void);
 void bsp_gfx_init(uint32_t nvic_prio);
 void bsp_gfx_fill_start(uint16_t *dst, uint16_t w, uint16_t h, uint16_t stride, uint16_t color);
-void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t h, uint16_t stride);
+void bsp_gfx_copy_start(uint16_t *dst, uint16_t dst_stride, const uint16_t *src, uint16_t src_stride,
+                        uint16_t w, uint16_t h);
 bool bsp_gfx_busy(void);
 void bsp_gfx_done_callback(void);
 

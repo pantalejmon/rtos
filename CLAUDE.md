@@ -11,8 +11,10 @@ Użytkownik uczy się — kod ma być czytelny i skomentowany po polsku, z odwo�
 
 ## Zasady architektury
 
-- Warstwy: app → net/drivers → kernel → port → bsp. `kernel/` nie dotyka rejestrów (tylko `port.h`), `port/` nie zna płytki (tylko `cmsis_device.h`), `drivers/` łączy obiekty jądra z BSP (sprzęt tylko przez `bsp.h`), BSP nie zna RTOS-a (słabe callbacki).
+- Warstwy: app → net/gui/drivers → kernel → port → bsp. `kernel/` nie dotyka rejestrów (tylko `port.h`), `port/` nie zna płytki (tylko `cmsis_device.h`), `drivers/` łączy obiekty jądra z BSP (sprzęt tylko przez `bsp.h`), BSP nie zna RTOS-a (słabe callbacki).
 - `net/`: lwIP (niezmieniony, `third_party/lwip/`) + port `sys_arch.c` + sterownik interfejsu `net.c`. Callbacki lwIP działają z blokadą lwIP — nie czekać w nich na mutexy aplikacji. Test sieci: płytka bierze adres z DHCP (komenda `net`), potem `ping` i `curl http://<adres>/`.
+- `gui/`: LVGL 9.6 (niezmieniony, `third_party/lvgl/`) + port `gui_port.c` + `lv_conf.h` + czcionka TTF (`.incbin`). LVGL woła WYŁĄCZNIE zadanie `gui` (ekrany w `app/ui/`); dane z innych zadań przez `app_snapshot()`. Sterta LVGL 2 MB w SDRAM (z cache), bufor ramki w pierwszych 256 KB SDRAM (bez cache, MPU).
+- Ekran bez patrzenia: `python3 tools/screenshot.py plik.png` (zrzut bufora ramki przez OpenOCD); konsola UART: `tab N`, `nagraj`, `sredni N`, `dziedziczenie 0|1`, `top`.
 - Nowa płytka = nowy katalog w `bsp/` z `board.cmake`, `CMakeLists.txt`, `include/cmsis_device.h`, `include/irq_*.inc`, linker scriptem.
 - Biblioteki CMake są `OBJECT` (słabe handlery przerwań + archiwa .a = zgubione handlery).
 - Bez HAL — rejestry przez nazwy z CMSIS (`RCC->CR`, `USART1->ISR`).

@@ -133,6 +133,23 @@ uint32_t os_cycles(void);
 /* TCB zadania idle (do raportów: jego udział w CPU = czas bezczynności). */
 const tcb_t *os_idle_task(void);
 
+/* ---- Zapis przełączeń („oscyloskop zadań”, docs/08) --------------------- */
+
+/* Jedno zdarzenie: od chwili `cycles` (licznik cykli rdzenia, port_cycles)
+ * procesor ma zadanie `task`. Następne zdarzenie kończy ten odcinek. */
+typedef struct {
+    uint32_t     cycles;
+    const tcb_t *task;
+} os_trace_ev_t;
+
+/* Zaczyna zapis do bufora aplikacji (n zdarzeń). Pierwsze zdarzenie = zadanie
+ * bieżące. Zapis kończy się sam, gdy bufor się zapełni, albo przez
+ * os_trace_stop(). Koszt w PendSV: kilka instrukcji na przełączenie. */
+void os_trace_start(os_trace_ev_t *buf, uint32_t n);
+/* Kończy zapis (dopisuje zdarzenie „koniec” z task = NULL, jeśli jest miejsce).
+ * Zwraca liczbę zapisanych zdarzeń. */
+uint32_t os_trace_stop(void);
+
 /* ---- Tylko dla portu (port/cortex-m7) ---------------------------------- */
 
 /* Bieżące zadanie. PendSV zapisuje i odczytuje os_current_tcb->sp. */
@@ -175,6 +192,16 @@ typedef struct os_mutex {
 void os_mutex_init(os_mutex_t *m);
 int  os_mutex_lock(os_mutex_t *m, uint32_t timeout);   /* NIGDY z przerwania */
 int  os_mutex_unlock(os_mutex_t *m);
+
+/* Dziedziczenie priorytetu w biegu (docs/08). Domyślnie OS_MUTEX_PRIO_INHERITANCE.
+ * Po wyłączeniu zadanie, które już ma podniesiony priorytet, odda go przy unlock. */
+void os_mutex_set_inheritance(bool on);
+bool os_mutex_inheritance(void);
+
+/* Zmienia priorytet bazowy zadania w biegu (1 .. OS_MAX_PRIORITIES-1).
+ * Zadanie trzymające mutex może nadal dziedziczyć wyższy. OS_ERROR = zły
+ * priorytet, idle albo zadanie zakończone. Z zadania, nie z przerwania. */
+int os_task_set_prio(tcb_t *t, uint8_t prio);
 
 /* Kolejka: przekazywanie danych (kopii elementów o stałym rozmiarze) między
  * zadaniami albo z przerwania do zadania. Bufor dostarcza wołający. */

@@ -19,6 +19,6 @@
 #define OS_IDLE_STACK_WORDS   128u    /* 512 B: idle to tylko pętla z WFI + ramka przełączenia */
 
 /* Etap 4 */
-#define OS_MUTEX_PRIO_INHERITANCE  1   /* 0 = bez dziedziczenia priorytetu: zobacz inwersję w demie (docs/05) */
+#define OS_MUTEX_PRIO_INHERITANCE  1   /* wartość na starcie; w biegu: os_mutex_set_inheritance() (docs/05, docs/08) */
 
 #endif /* OS_CONFIG_H */

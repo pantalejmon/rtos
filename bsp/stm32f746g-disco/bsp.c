@@ -70,16 +70,19 @@ static void clock_init(void)
 
 /*
  * MPU (Memory Protection Unit) — tu nie do ochrony, tylko do zmiany atrybutów
- * pamięci. Oba regiony stają się zwykłą pamięcią (Normal) BEZ cache:
+ * pamięci. Przy nakładaniu się regionów wygrywa ten o wyższym numerze:
  *
- *   region 0: SDRAM 0xC000_0000, 8 MB (docs/06). W domyślnej mapie Cortex-M7
- *             to „pamięć urządzenia”: bez cache, ale też bez dostępów
- *             niewyrównanych — memcpy/memset by się wywróciły (UsageFault).
- *             Bez cache procesor, DMA2D i LTDC zawsze widzą to samo.
- *   region 1: SRAM2 0x2004_C000, 16 KB (docs/07): deskryptory i bufory
- *             Ethernetu. DMA zapisuje tam ramki i znaczniki „gotowe”, a procesor
- *             musi je widzieć od razu — bez SCB_InvalidateDCache przed każdym
- *             odczytem i SCB_CleanDCache po każdym zapisie.
+ *   region 0: SDRAM 0xC000_0000, 8 MB — zwykła pamięć (Normal) Z cache
+ *             (write-back). W domyślnej mapie Cortex-M7 to „pamięć urządzenia”:
+ *             bez cache i bez dostępów niewyrównanych — memcpy/memset by się
+ *             wywróciły (UsageFault, docs/06). Z cache sterta LVGL w SDRAM
+ *             jest kilka razy szybsza (docs/08).
+ *   region 2: początek SDRAM, 256 KB — bufor ramki BEZ cache: czyta go LTDC,
+ *             pisze DMA2D, więc procesor musi zawsze widzieć to samo co one.
+ *   region 1: SRAM2 0x2004_C000, 16 KB, bez cache (docs/07): deskryptory
+ *             i bufory Ethernetu. DMA zapisuje tam ramki i znaczniki „gotowe”,
+ *             a procesor musi je widzieć od razu — bez SCB_InvalidateDCache
+ *             przed każdym odczytem i SCB_CleanDCache po każdym zapisie.
  *
  * Wołać przed włączeniem D-cache: wtedy w cache nie ma jeszcze nic z tych obszarów.
  */
@@ -91,9 +94,13 @@ static void mpu_init(void)
     ARM_MPU_SetRegion(ARM_MPU_RBAR(0u, SDRAM_BASE),
                       ARM_MPU_RASR(1u,                 /* XN: z SDRAM nie wykonujemy kodu */
                                    ARM_MPU_AP_FULL,    /* odczyt i zapis */
-                                   1u, 0u, 0u, 0u,     /* TEX=1, S=0, C=0, B=0: Normal, bez cache */
+                                   1u, 0u, 1u, 1u,     /* TEX=1, S=0, C=1, B=1: Normal, write-back */
                                    0u,                 /* wszystkie podregiony włączone */
                                    ARM_MPU_REGION_SIZE_8MB));
+    ARM_MPU_SetRegion(ARM_MPU_RBAR(2u, SDRAM_BASE),
+                      ARM_MPU_RASR(1u, ARM_MPU_AP_FULL,
+                                   1u, 0u, 0u, 0u,     /* TEX=1, C=0, B=0: Normal, bez cache */
+                                   0u, ARM_MPU_REGION_SIZE_256KB));
     ARM_MPU_SetRegion(ARM_MPU_RBAR(1u, SRAM2_BASE),    /* adres musi być wielokrotnością rozmiaru */
                       ARM_MPU_RASR(1u, ARM_MPU_AP_FULL, 1u, 0u, 0u, 0u, 0u,
                                    ARM_MPU_REGION_SIZE_16KB));
@@ -150,8 +157,20 @@ static void console_init(void)
     USART1->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
 }
 
+/* Po resecie piny są wejściami: podświetlenie (PK3) „wisi” i się zapala, a panel
+ * bez sygnału świeci na biało. Pierwsza rzecz po starcie: zgaś je (docs/08).
+ * Zapali je dopiero GUI, gdy narysuje ekran startowy. */
+static void lcd_dark(void)
+{
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOIEN | RCC_AHB1ENR_GPIOKEN;
+    (void)RCC->AHB1ENR;
+    gpio_set_output(GPIOK, 3);          /* LCD_BL_CTRL = 0: podświetlenie wył. */
+    gpio_set_output(GPIOI, 12);         /* LCD_DISP = 0: panel wył. */
+}
+
 void bsp_init(void)
 {
+    lcd_dark();                         /* przed zegarem: kilka µs po resecie */
     clock_init();
     mpu_init();
     cache_init();
@@ -478,6 +497,7 @@ int bsp_console_getc(void)
 
 /* Kość ma 32-bitową szynę, ale na płytce podłączono 16 bitów → widać 8 MB:
  * 4 banki × 4096 wierszy × 256 kolumn × 2 bajty. FMC bank 5 (SDRAM 1) → 0xC000_0000. */
+#define SDRAM_NOCACHE (256u * 1024u)  /* początek SDRAM bez cache: bufor ramki (mpu_init) */
 #define SDRAM_SIZE   (8u * 1024u * 1024u)
 
 /* Pin FMC: funkcja AF12, najwyższa szybkość zboczy (SDCLK = 108 MHz), podciąganie w górę. */
@@ -555,6 +575,9 @@ static bool sdram_init(void)
     for (uint32_t off = 1; off < SDRAM_SIZE / 4u; off <<= 1)
         m[off] = off ^ 0xA5A5A5A5u;
     m[0] = 0x12345678u;
+    /* Większość SDRAM jest za D-cache (mpu_init): bez tego czytalibyśmy z cache
+     * to, co przed chwilą zapisaliśmy, a nie z kości. Wypchnij i zapomnij. */
+    SCB_CleanInvalidateDCache();
     for (uint32_t off = 1; off < SDRAM_SIZE / 4u; off <<= 1)
         if (m[off] != (off ^ 0xA5A5A5A5u))
             return false;
@@ -656,7 +679,8 @@ bool bsp_display_init(bsp_display_t *disp)
     LTDC->SRCR = LTDC_SRCR_IMR;         /* rejestry warstwy są buforowane: przeładuj od razu */
 
     GPIOI->BSRR = 1u << 12;             /* LCD_DISP = 1: panel włączony */
-    GPIOK->BSRR = 1u << 3;              /* podświetlenie */
+    /* Podświetlenie zostaje zgaszone: zapali je bsp_display_backlight(true), gdy
+     * na ekranie będzie coś gotowego (ekran startowy GUI, docs/08). */
 
     disp->fb     = lcd_fb;
     disp->width  = LCD_WIDTH;
@@ -666,18 +690,33 @@ bool bsp_display_init(bsp_display_t *disp)
 
 void bsp_display_flush(const void *addr, size_t len)
 {
-    /* Bufor ramki w SDRAM jest niekeszowalny (MPU), więc nie ma czego wypychać
-     * z cache. Wystarczy bariera: zapisy procesora muszą dojść do pamięci, zanim
-     * DMA2D albo LTDC je przeczyta. */
-    (void)addr;
-    (void)len;
-    __DSB();
+    /* Bufor ramki (początek SDRAM) i SRAM2 są niekeszowalne (mpu_init): wystarczy
+     * bariera, żeby zapisy procesora doszły do pamięci, zanim DMA2D/LTDC je
+     * przeczyta. Reszta (SRAM1, dalsza SDRAM) jest za D-cache — tam trzeba
+     * wypchnąć zmienione linie cache do pamięci (clean). */
+    uint32_t a = (uint32_t)addr;
+    bool uncached = (a >= SDRAM_BASE && a < SDRAM_BASE + SDRAM_NOCACHE)
+                 || (a >= SRAM2_BASE && a < SRAM2_BASE + 16u * 1024u);
+    if (!uncached && len > 0u)
+        SCB_CleanDCache_by_Addr((volatile void *)addr, (int32_t)len);   /* zawiera DSB */
+    else
+        __DSB();
+}
+
+void bsp_display_backlight(bool on)
+{
+    /* LCD_BL_CTRL (PK3) włącza przetwornicę podświetlenia: tylko wł./wył.
+     * (na tej płytce pin nie ma wyjścia timera, więc bez płynnej jasności). */
+    GPIOK->BSRR = on ? (1u << 3) : (1u << (3 + 16));
 }
 
 void *bsp_ext_ram(size_t *size)
 {
-    /* Wolna część SDRAM za buforem ramki (wyrównana do 64 KB). */
-    const uint32_t used = (LCD_WIDTH * LCD_HEIGHT * 2u + 0xFFFFu) & ~0xFFFFu;
+    /* Wolna część SDRAM: za obszarem bez cache, w którym jest bufor ramki.
+     * Ta część jest za D-cache — dla procesora szybka, ale przed użyciem przez
+     * DMA2D/LTDC trzeba ją wypchnąć z cache (bsp_display_flush). */
+    _Static_assert(LCD_WIDTH * LCD_HEIGHT * 2u <= SDRAM_NOCACHE, "bufor ramki musi być w obszarze bez cache");
+    const uint32_t used = SDRAM_NOCACHE;
     if (!sdram_ok)
     {
         *size = 0;
@@ -723,15 +762,16 @@ void bsp_gfx_fill_start(uint16_t *dst, uint16_t w, uint16_t h, uint16_t stride, 
     DMA2D->CR      = DMA2D_MODE_R2M | DMA2D_CR_TCIE | DMA2D_CR_TEIE | DMA2D_CR_CEIE | DMA2D_CR_START;
 }
 
-void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t h, uint16_t stride)
+void bsp_gfx_copy_start(uint16_t *dst, uint16_t dst_stride, const uint16_t *src, uint16_t src_stride,
+                        uint16_t w, uint16_t h)
 {
     DMA2D->IFCR    = DMA2D_FLAGS;
     DMA2D->FGPFCCR = DMA2D_CM_RGB565;
     DMA2D->FGMAR   = (uint32_t)src;
-    DMA2D->FGOR    = (uint32_t)(stride - w);
+    DMA2D->FGOR    = (uint32_t)(src_stride - w);         /* pikseli do pominięcia na końcu linii źródła */
     DMA2D->OPFCCR  = DMA2D_CM_RGB565;
     DMA2D->OMAR    = (uint32_t)dst;
-    DMA2D->OOR     = (uint32_t)(stride - w);
+    DMA2D->OOR     = (uint32_t)(dst_stride - w);
     DMA2D->NLR     = ((uint32_t)w << 16) | h;
     DMA2D->CR      = DMA2D_MODE_M2M | DMA2D_CR_TCIE | DMA2D_CR_TEIE | DMA2D_CR_CEIE | DMA2D_CR_START;
 }

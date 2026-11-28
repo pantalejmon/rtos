@@ -6,11 +6,11 @@
 <rect x="40" y="90" width="640" height="58" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
 <text x="60" y="115" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">aplikacja</text>
 <text x="60" y="135" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">app/</text>
-<text x="240" y="125" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">zadania: pulpit, konsola, dotyk, serwer www</text>
+<text x="240" y="125" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">zadania, ekrany GUI (app/ui/), konsola, serwer www</text>
 <rect x="40" y="158" width="640" height="58" rx="8" fill="#d6f2ef" stroke="#1f8a83" stroke-width="1.5"/>
-<text x="60" y="183" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">sieć</text>
-<text x="60" y="203" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">net/</text>
-<text x="240" y="193" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">lwIP + port na nasze jądro (sys_arch), interfejs Ethernet</text>
+<text x="60" y="183" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">sieć, grafika</text>
+<text x="60" y="203" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">net/  gui/</text>
+<text x="240" y="193" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#1f2328">lwIP i LVGL + ich porty na nasze jądro</text>
 <rect x="40" y="226" width="640" height="58" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
 <text x="60" y="251" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="16" text-anchor="start" font-weight="bold" fill="#1f2328">sterowniki</text>
 <text x="60" y="271" font-family="DejaVu Sans Mono, Noto Sans Mono, Consolas, monospace" font-size="12" text-anchor="start" font-weight="normal" fill="#57606a">drivers/</text>

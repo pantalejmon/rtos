@@ -46,6 +46,10 @@ static uint32_t          slice_ticks;    /* ile ticków bieżące zadanie już w
 static uint32_t          last_switch_cycles;
 static volatile uint32_t switch_count;
 
+/* Zapis przełączeń (os_trace_start). trace_cap = 0: zapis wyłączony. */
+static os_trace_ev_t *trace_buf;
+static uint32_t       trace_cap, trace_len;
+
 static tcb_t    idle_tcb;
 static uint32_t idle_stack[OS_IDLE_STACK_WORDS] OS_STACK_ALIGN;
 
@@ -403,6 +407,12 @@ void os_pick_next(void)
     {
         next->run_count++;
         switch_count++;
+        if (trace_len < trace_cap)       /* „oscyloskop”: od teraz procesor ma `next` */
+        {
+            trace_buf[trace_len].cycles = now;
+            trace_buf[trace_len].task   = next;
+            trace_len++;
+        }
     }
     slice_ticks = 0;                     /* nowe zadanie dostaje pełny kwant */
     os_current_tcb = next;
@@ -482,6 +492,36 @@ uint32_t os_context_switches(void)
 uint32_t os_cycles(void)
 {
     return port_cycles();
+}
+
+void os_trace_start(os_trace_ev_t *buf, uint32_t n)
+{
+    uint32_t c = port_enter_critical();
+    trace_buf = buf;
+    trace_len = 0;
+    trace_cap = n;
+    if (n > 0u)
+    {
+        buf[0].cycles = port_cycles();
+        buf[0].task   = os_current_tcb;
+        trace_len = 1;
+    }
+    port_exit_critical(c);
+}
+
+uint32_t os_trace_stop(void)
+{
+    uint32_t c = port_enter_critical();
+    if (trace_len < trace_cap)
+    {
+        trace_buf[trace_len].cycles = port_cycles();
+        trace_buf[trace_len].task   = NULL;      /* koniec ostatniego odcinka */
+        trace_len++;
+    }
+    trace_cap = 0;
+    uint32_t n = trace_len;
+    port_exit_critical(c);
+    return n;
 }
 
 const tcb_t *os_idle_task(void)

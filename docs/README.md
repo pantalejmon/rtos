@@ -39,6 +39,7 @@ W tekście są cztery rodzaje ramek:
 | 05 | [Synchronizacja](05-synchronizacja.md) | semafor, mutex, kolejka, inwersja priorytetów | konsola z komendami, przycisk |
 | 06 | [Sterowniki pod RTOS-em](06-sterowniki.md) | DMA, pamięć SDRAM, akcelerator grafiki, dotyk | kolorowy pulpit, dotyk, `bench` |
 | 07 | [Sieć: Ethernet i lwIP](07-siec.md) | PHY, MAC, deskryptory DMA, port lwIP na nasze jądro, TCP | ping, DHCP, pulpit w przeglądarce |
+| 08 | [Interfejs graficzny](08-gui.md) | LVGL na naszym jądrze, czcionka TTF, pamięć i cache, płynność, zapis przełączeń | dotykowy pulpit, wykresy, „oscyloskop” zadań |
 
 ## Jak uruchomić
 
@@ -80,6 +81,7 @@ Wszystkie rysunki w `img/` generuje skrypt `img/src/schematy.py` (sam Python, be
 | **kolejka** | skrzynka na dane między zadaniami albo z przerwania do zadania ([05](05-synchronizacja.md)). |
 | **kontekst** | komplet rejestrów procesora należący do jednego zadania. „Przełączenie kontekstu” to zamiana jednego kompletu na drugi. |
 | **kwant czasu** | ile najwyżej działa zadanie, zanim odda procesor innemu o tym samym priorytecie (u nas 10 ms). |
+| **LVGL** | biblioteka interfejsów graficznych: kontrolki, wykresy, dotyk; u nas działa na naszym jądrze ([08](08-gui.md)). |
 | **lwIP** | mały stos TCP/IP dla mikrokontrolerów; u nas działa na naszym jądrze ([07](07-siec.md)). |
 | **LTDC** | kontroler ekranu w STM32: sam wysyła obraz z pamięci na wyświetlacz ([03a](03a-konsola-lcd.md)). |
 | **MPU** | układ ochrony pamięci; u nas ustawia, że SDRAM i SRAM2 są „bez cache” ([06](06-sterowniki.md), [07](07-siec.md)). |

@@ -154,11 +154,12 @@ def mapa_kursu():
         ("05", "Synchronizacja", ["semafor, mutex", "kolejka", "inwersja prio."], KER),
         ("06", "Sterowniki", ["UART z DMA", "SDRAM, DMA2D", "dotyk (I2C)"], DRV),
         ("07", "Sieć", ["Ethernet + DMA", "lwIP na jądrze", "ping, DHCP, www"], NET),
+        ("08", "Grafika", ["LVGL, dotyk", "wykresy", "„oscyloskop”"], APP),
     ]
-    x, w, gap, y = 24, 128, 14, 110
+    x, w, gap, y = 24, 114, 11, 110
     for i, (num, name, rows, st) in enumerate(steps):
         bx = x + i * (w + gap)
-        s.box(bx, y, w, 150, st, rows=rows, size=13)
+        s.box(bx, y, w, 150, st, rows=rows, size=12)
         s.circle(bx + w / 2, y, 20, st[1], st[1])
         s.text(bx + w / 2, y + 6, num, size=15, anchor="middle", weight="bold", fill="#ffffff")
         s.text(bx + w / 2, y + 44, name, size=15, anchor="middle", weight="bold")
@@ -249,8 +250,8 @@ def stany_zadania():
 def warstwy():
     s = SVG(900, 588, "Warstwy projektu", "każda warstwa korzysta tylko z tych pod sobą")
     rows = [
-        ("app/", "aplikacja", "zadania: pulpit, konsola, dotyk, serwer www", APP),
-        ("net/", "sieć", "lwIP + port na nasze jądro (sys_arch), interfejs Ethernet", NET),
+        ("app/", "aplikacja", "zadania, ekrany GUI (app/ui/), konsola, serwer www", APP),
+        ("net/  gui/", "sieć, grafika", "lwIP i LVGL + ich porty na nasze jądro", NET),
         ("drivers/", "sterowniki", "UART z DMA, DMA2D, I2C, dotyk — sprzęt + obiekty RTOS-a", DRV),
         ("kernel/", "jądro RTOS-a", "zadania, scheduler, semafory, mutexy, kolejki — czyste C", KER),
         ("port/", "rdzeń Cortex-M7", "PendSV, SVC, SysTick, sekcje krytyczne — kilka stron asemblera", PORT),
@@ -965,9 +966,60 @@ def sys_arch():
     return s.save("07_sys_arch")
 
 
+# =============================================================================
+# 08 — grafika
+# =============================================================================
+def potok():
+    s = SVG(980, 400, "Potok rysowania: procesor i DMA2D pracują naraz",
+            "LVGL rysuje fragment ekranu do bufora, DMA2D kopiuje go do bufora ramki")
+    s.box(30, 100, 190, 70, APP, title="LVGL (procesor)", rows=["rysuje do bufora A lub B", "SRAM1, z cache"], size=12)
+    s.box(395, 100, 190, 70, DRV, title="DMA2D", rows=["kopiuje fragment", "przerwanie na końcu"], size=12)
+    s.box(760, 100, 190, 70, HW, title="bufor ramki", rows=["SDRAM, bez cache", "czyta go LTDC → panel"], size=12)
+    s.line(220, 135, 393, 135, MUTED, arrow=True)
+    s.text(306, 126, "flush_cb", size=12, anchor="middle", mono=True)
+    s.text(306, 154, "clean D-cache", size=11, anchor="middle", fill=MUTED)
+    s.line(585, 135, 758, 135, MUTED, arrow=True)
+    # oś czasu
+    y0, h = 225, 34
+    s.text(30, y0 + 22, "procesor", size=13, weight="bold")
+    s.text(30, y0 + 22 + 50, "DMA2D", size=13, weight="bold")
+    x = 130
+    for i, (lab, w) in enumerate([("rysuj A", 150), ("rysuj B", 150), ("rysuj A", 150), ("rysuj B", 150)]):
+        s.box(x, y0, w - 6, h, APP, rows=[lab], size=12)
+        s.box(x + w, y0 + 50, 110, h, DRV, rows=["kopiuj " + lab[-1]], size=12)
+        x += w
+    s.text(490, y0 + 120, "Bez kopiowania w tle procesor czekałby na każdą kopię. Teraz czeka tylko wtedy,",
+           size=12, anchor="middle", fill=MUTED)
+    s.text(490, y0 + 138, "gdy chce bufor, którego DMA2D jeszcze nie skończył — i to na semaforze, nie w pętli.",
+           size=12, anchor="middle", fill=MUTED)
+    return s.save("08_potok_rysowania")
+
+
+def pamiec_gui():
+    s = SVG(980, 380, "Gdzie mieszka interfejs graficzny",
+            "każdy rodzaj danych tam, gdzie jest dla niego najlepiej")
+    cols = [
+        ("DTCM 64 KB", KER, ["stos zadania gui: 16 KB", "(LVGL rysuje rekurencyjnie)"]),
+        ("SRAM1 240 KB", PORT, ["2 bufory rysowania", "po 37,5 KB, z cache;", "przed DMA2D: clean"]),
+        ("SDRAM 0–256 KB", DRV, ["bufor ramki", "480×272, RGB565", "MPU: BEZ cache", "(LTDC i DMA2D)"]),
+        ("SDRAM 256 KB–", APP, ["sterta LVGL: 2 MB", "kontrolki, litery TTF", "MPU: Z cache (write-back)"]),
+        ("Flash 1 MB", BSP, ["kod LVGL ~250 KB", "czcionka .ttf 243 KB", "(.incbin)"]),
+    ]
+    x, w, gap = 24, 178, 10
+    for i, (name, st, rows) in enumerate(cols):
+        bx = x + i * (w + gap)
+        s.box(bx, 100, w, 160, st, title=name, rows=rows, size=12, title_size=14)
+    s.text(490, 300, "Na początku sterta LVGL (96 KB) była w SRAM1 i skończyła się przy pierwszym rysowaniu:",
+           size=12, anchor="middle", fill=MUTED)
+    s.text(490, 318, "każda kontrolka to kilkaset bajtów, a pulpit ma ich setki. W SDRAM z cache jest miejsce i szybkość.",
+           size=12, anchor="middle", fill=MUTED)
+    return s.save("08_pamiec_gui")
+
+
 ALL = [mapa_kursu, superloop_vs_rtos, stany_zadania, warstwy, od_resetu, mapa_pamieci, drzewo_zegarow,
        ramka_stosu, przelaczenie, ltdc, cache, bitmapa, harmonogram, basepri, narzedzia, inwersja,
-       wzorzec, dma_vs_poll, i2c, droga_ramki, pierscien, sys_arch]
+       wzorzec, dma_vs_poll, i2c, droga_ramki, pierscien, sys_arch,
+       potok, pamiec_gui]
 
 if __name__ == "__main__":
     names = [f() for f in ALL]

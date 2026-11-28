@@ -335,4 +335,4 @@ Pełny słowniczek: [docs/README.md](README.md#słowniczek).
 
 ---
 
-[← 06 — Sterowniki pod RTOS-em](06-sterowniki.md) · [Spis treści](README.md)
+[← 06 — Sterowniki pod RTOS-em](06-sterowniki.md) · [Spis treści](README.md) · [08 — Interfejs graficzny →](08-gui.md)

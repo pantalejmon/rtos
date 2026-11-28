@@ -87,18 +87,33 @@ void os_mutex_init(os_mutex_t *m)
     m->waiters.head = NULL;
 }
 
-#if OS_MUTEX_PRIO_INHERITANCE
+/* Dziedziczenie priorytetu: domyślnie z os_config.h, przełączane w biegu
+ * (docs/08: przełącznik w Ustawieniach pokazuje inwersję na żywo). */
+static volatile bool inheritance = OS_MUTEX_PRIO_INHERITANCE;
+
+void os_mutex_set_inheritance(bool on)
+{
+    inheritance = on;
+}
+
+bool os_mutex_inheritance(void)
+{
+    return inheritance;
+}
+
 /* Priorytet, jaki powinien mieć właściciel: własny (base_prio) albo wyższy —
- * najważniejszego zadania czekającego na którykolwiek z jego mutexów. */
+ * najważniejszego zadania czekającego na którykolwiek z jego mutexów.
+ * Bez dziedziczenia zawsze własny. */
 static uint8_t inherited_prio(const tcb_t *owner)
 {
     uint8_t p = owner->base_prio;
+    if (!inheritance)
+        return p;
     for (const os_mutex_t *m = owner->held; m != NULL; m = m->next_held)
         if (m->waiters.head != NULL && m->waiters.head->prio > p)
             p = m->waiters.head->prio;   /* kolejka posortowana: głowa = najważniejszy */
     return p;
 }
-#endif
 
 int os_mutex_lock(os_mutex_t *m, uint32_t timeout)
 {
@@ -131,23 +146,19 @@ int os_mutex_lock(os_mutex_t *m, uint32_t timeout)
         }
 
         os_sched_block(&m->waiters, left);
-#if OS_MUTEX_PRIO_INHERITANCE
         /* Dziedziczenie: właściciel dostaje nasz priorytet, żeby żadne zadanie
          * o priorytecie pośrednim nie mogło go wywłaszczyć, zanim odda mutex. */
-        if (m->owner->prio < self->prio)
+        if (inheritance && m->owner->prio < self->prio)
             os_sched_set_prio(m->owner, self->prio);
-#endif
         port_exit_critical(c);           /* ← śpimy tutaj */
 
         if (self->wait_result == OS_TIMEOUT)
         {
-#if OS_MUTEX_PRIO_INHERITANCE
             /* Zrezygnowaliśmy — właściciel nie musi już mieć naszego priorytetu. */
             c = port_enter_critical();
             if (m->owner != NULL)
                 os_sched_set_prio(m->owner, inherited_prio(m->owner));
             port_exit_critical(c);
-#endif
             return OS_TIMEOUT;
         }
     }
@@ -174,12 +185,30 @@ int os_mutex_unlock(os_mutex_t *m)
     m->owner = NULL;
 
     os_sched_wake_one(&m->waiters);
-#if OS_MUTEX_PRIO_INHERITANCE
     /* Oddaj odziedziczony priorytet (zostaje wyższy, jeśli ktoś czeka na
      * inny mutex, który dalej trzymamy). Obudzone zadanie ma teraz wyższy
-     * priorytet od nas, więc PendSV przełączy na nie zaraz po sekcji krytycznej. */
+     * priorytet od nas, więc PendSV przełączy na nie zaraz po sekcji krytycznej.
+     * Wołamy to także przy wyłączonym dziedziczeniu: ktoś mógł je wyłączyć,
+     * kiedy już mieliśmy podniesiony priorytet. */
     os_sched_set_prio(self, inherited_prio(self));
-#endif
+    port_exit_critical(c);
+    return OS_OK;
+}
+
+/* Tutaj, a nie w task.c: nowy bieżący priorytet zależy od mutexów, które
+ * zadanie trzyma (dziedziczenie nadal działa po zmianie bazowego). */
+int os_task_set_prio(tcb_t *t, uint8_t prio)
+{
+    if (t == NULL || prio == 0u || prio >= OS_MAX_PRIORITIES || t == os_idle_task())
+        return OS_ERROR;                 /* priorytet 0 należy tylko do idle */
+    uint32_t c = port_enter_critical();
+    if (t->state == OS_TASK_EXITED)
+    {
+        port_exit_critical(c);
+        return OS_ERROR;
+    }
+    t->base_prio = prio;
+    os_sched_set_prio(t, inherited_prio(t));
     port_exit_critical(c);
     return OS_OK;
 }

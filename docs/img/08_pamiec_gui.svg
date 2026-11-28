@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="380" viewBox="0 0 980 380">
+<defs></defs>
+<rect x="0" y="0" width="980" height="380" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+<text x="24" y="38" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="20" text-anchor="start" font-weight="bold" fill="#1f2328">Gdzie mieszka interfejs graficzny</text>
+<text x="24" y="62" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#57606a">każdy rodzaj danych tam, gdzie jest dla niego najlepiej</text>
+<rect x="24" y="100" width="178" height="160" rx="8" fill="#ddf3e2" stroke="#2e9b4f" stroke-width="1.5"/>
+<text x="113" y="166.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">DTCM 64 KB</text>
+<text x="113" y="184.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">stos zadania gui: 16 KB</text>
+<text x="113" y="201" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">(LVGL rysuje rekurencyjnie)</text>
+<rect x="212" y="100" width="178" height="160" rx="8" fill="#ffe9d1" stroke="#db7f1a" stroke-width="1.5"/>
+<text x="301" y="158.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">SRAM1 240 KB</text>
+<text x="301" y="176.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">2 bufory rysowania</text>
+<text x="301" y="192.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">po 37,5 KB, z cache;</text>
+<text x="301" y="209.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">przed DMA2D: clean</text>
+<rect x="400" y="100" width="178" height="160" rx="8" fill="#ede4ff" stroke="#7a55d3" stroke-width="1.5"/>
+<text x="489" y="150.4" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">SDRAM 0–256 KB</text>
+<text x="489" y="168.6" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">bufor ramki</text>
+<text x="489" y="184.8" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">480×272, RGB565</text>
+<text x="489" y="201" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">MPU: BEZ cache</text>
+<text x="489" y="217.2" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">(LTDC i DMA2D)</text>
+<rect x="588" y="100" width="178" height="160" rx="8" fill="#dcebff" stroke="#3b78d8" stroke-width="1.5"/>
+<text x="677" y="158.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">SDRAM 256 KB–</text>
+<text x="677" y="176.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">sterta LVGL: 2 MB</text>
+<text x="677" y="192.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kontrolki, litery TTF</text>
+<text x="677" y="209.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">MPU: Z cache (write-back)</text>
+<rect x="776" y="100" width="178" height="160" rx="8" fill="#ffdcdc" stroke="#d24b45" stroke-width="1.5"/>
+<text x="865" y="158.5" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#1f2328">Flash 1 MB</text>
+<text x="865" y="176.7" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">kod LVGL ~250 KB</text>
+<text x="865" y="192.9" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">czcionka .ttf 243 KB</text>
+<text x="865" y="209.1" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1f2328">(.incbin)</text>
+<text x="490" y="300" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">Na początku sterta LVGL (96 KB) była w SRAM1 i skończyła się przy pierwszym rysowaniu:</text>
+<text x="490" y="318" font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#57606a">każda kontrolka to kilkaset bajtów, a pulpit ma ich setki. W SDRAM z cache jest miejsce i szybkość.</text>
+</svg>

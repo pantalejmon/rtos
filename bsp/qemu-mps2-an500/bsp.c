@@ -60,6 +60,11 @@ bool bsp_display_init(bsp_display_t *disp)
     return false;
 }
 
+void bsp_display_backlight(bool on)
+{
+    (void)on;
+}
+
 void bsp_display_flush(const void *addr, size_t len)
 {
     (void)addr;
@@ -152,9 +157,10 @@ void bsp_gfx_fill_start(uint16_t *dst, uint16_t w, uint16_t h, uint16_t stride, 
     (void)dst; (void)w; (void)h; (void)stride; (void)color;
 }
 
-void bsp_gfx_copy_start(uint16_t *dst, const uint16_t *src, uint16_t w, uint16_t h, uint16_t stride)
+void bsp_gfx_copy_start(uint16_t *dst, uint16_t dst_stride, const uint16_t *src, uint16_t src_stride,
+                        uint16_t w, uint16_t h)
 {
-    (void)dst; (void)src; (void)w; (void)h; (void)stride;
+    (void)dst; (void)dst_stride; (void)src; (void)src_stride; (void)w; (void)h;
 }
 
 bool bsp_gfx_busy(void)
