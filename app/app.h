@@ -35,7 +35,6 @@ typedef struct {
     app_task_row_t task[APP_MAX_TASKS]; /* ostatni = idle */
     uint32_t       switches;            /* przełączeń kontekstu w ostatniej sekundzie */
     uint32_t       late_ms;             /* spóźnienie zadania top */
-    uint32_t       high_wait_last, high_wait_max;   /* inwersja: ile wysoki czekał na mutex */
     net_info_t     net;
     uint32_t       www_requests;
     uint32_t       touch_presses, button_presses;
@@ -49,16 +48,5 @@ void app_print(const char *s);
 
 /* Gdzie jest palec (dla GUI). Zapisuje zadanie `dotyk`. */
 bool app_touch(int32_t *x, int32_t *y);
-
-/* ---- Ustawienia (ekran Ustawienia) ---------------------------------------- */
-
-extern volatile uint32_t app_mid_busy_ms;    /* ile ms na sekundę liczy `sredni` (0–800) */
-extern volatile uint32_t app_led_toggle_ms;  /* co ile ms dioda zmienia stan */
-
-/* Scenariusz inwersji: w której ms każdej sekundy co się dzieje (do „oscyloskopu”). */
-#define INV_LOW_AT          500u        /* niski bierze mutex i trzyma go 50 ms */
-#define INV_HIGH_AT         510u        /* wysoki chce ten sam mutex */
-#define INV_MID_AT          520u        /* sredni liczy app_mid_busy_ms, mutexu nie potrzebuje */
-#define INV_LOW_HOLD_MS     50u
 
 #endif /* APP_H */

@@ -117,8 +117,7 @@ const char *ui_state_text(const app_task_row_t *r)
 lv_color_t ui_task_color(const char *name)
 {
     static const struct { const char *name; lv_palette_t p; } map[] = {
-        { "wysoki", LV_PALETTE_RED },    { "sredni", LV_PALETTE_ORANGE },
-        { "niski",  LV_PALETTE_BLUE },   { "gui",    LV_PALETTE_PURPLE },
+        { "xdrive", LV_PALETTE_ORANGE }, { "gui",    LV_PALETTE_PURPLE },
         { "tcpip",  LV_PALETTE_GREEN },  { "eth",    LV_PALETTE_LIGHT_GREEN },
         { "top",    LV_PALETTE_CYAN },   { "www",    LV_PALETTE_LIME },
         { "dotyk",  LV_PALETTE_PINK },   { "konsola", LV_PALETTE_YELLOW },

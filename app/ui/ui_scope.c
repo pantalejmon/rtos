@@ -1,16 +1,18 @@
 /*
  * ui_scope.c — „oscyloskop” zadań: kto miał procesor w każdej chwili (docs/08).
  *
- * Nagrywa 320 ms każdej sekundy od 480. ms — tam, gdzie dzieje się scenariusz
- * inwersji priorytetów (app.h: 500 niski bierze mutex, 510 wysoki go chce,
- * 520 sredni zaczyna liczyć). Jądro zapisuje każde przełączenie kontekstu
- * (os_trace_start), a my rysujemy z tego paski — jak analizator stanów logicznych:
+ * Nagrywa najbliższe 320 ms (w trybie ciągłym: raz na sekundę). Jądro zapisuje
+ * każde przełączenie kontekstu (os_trace_start), a my rysujemy z tego paski —
+ * jak analizator stanów logicznych. W 320 ms widać trzy cykle zadania xdrive
+ * (odczyt DB32 co 100 ms) i jak budzi je wątek tcpip, gdy przyjdzie odpowiedź:
  *
- *   wysoki  ·  ▌            ·                    ▌        ← czeka 40 ms (z dziedziczeniem)
- *   sredni  ·    ███████████████████████████████    ·
- *   niski   ·██ ███       ·                            ← trzyma mutex
- *   idle    ███  ·        ·                         ████
- *           480  500      550 ms                   800
+ *   tcpip   ▌         ▌          ▌         ▌
+ *   xdrive  ▌         ▌          ▌         ▌           ← zapytanie, sen, odpowiedź
+ *   gui        ███       ███        ███                ← rysowanie co 50 ms
+ *   idle    ███████████████████████████████████████
+ *           0        100        200       300 ms
+ *
+ * (Do etapu 7 okno stało w 480–800 ms sekundy, na scenariuszu inwersji priorytetów.)
  *
  * W czasie nagrania zadanie gui śpi (nie rysuje), żeby samo nie zaśmiecało
  * pomiaru. Ekran zamiera na ~0,3 s — to celowe.
@@ -21,7 +23,6 @@
 #include "os.h"
 #include "ui_internal.h"
 
-#define WIN_START_MS   480u
 #define WIN_LEN_MS     320u
 #define TRACE_MAX      1024u
 #define ROWS_MAX       9u
@@ -30,15 +31,27 @@
 static os_trace_ev_t trace[TRACE_MAX] __attribute__((section(".sram")));
 static uint32_t      trace_n;
 static volatile bool armed;
+static volatile uint32_t armed_at;         /* kiedy wciśnięto „Nagraj” (albo przyszło `nagraj`) */
+
+/* Nagranie usypia gui na 320 ms. Gdyby trafiło w animację (otwieranie Monitora,
+ * przewijanie zakładek), ta skończyłaby się po przebudzeniu w złym miejscu —
+ * więc najpierw dajemy ekranowi chwilę na uspokojenie. */
+#define SETTLE_MS      400u
+
+static void arm(void)
+{
+    armed_at = os_ticks();                 /* najpierw czas, potem flaga: gui widzi oba */
+    armed = true;
+}
 static bool          auto_rec;
 
 /* Wynik nagrania: wiersze (zadania) posortowane po priorytecie bazowym. */
 static const tcb_t *row_task[ROWS_MAX];
 static unsigned     n_rows;
 static uint32_t     cyc_per_ms;
-static uint32_t     wait_ms;               /* ile wysoki czekał na mutex w nagraniu */
+static uint32_t     last_rec;              /* kiedy ostatnio nagrywaliśmy (tryb ciągły) */
 
-static lv_obj_t *plot, *btn_rec, *sw_inh, *sw_auto, *status;
+static lv_obj_t *plot, *btn_rec, *sw_auto, *status;
 
 /* ---- Nagranie (z pętli zadania gui, poza LVGL) ----------------------------- */
 
@@ -74,17 +87,17 @@ void ui_scope_poll(void)
     if (!armed)
         return;
     uint32_t now = os_ticks();
-    uint32_t ms = now % 1000u;
-    /* Czekamy na okno tuż przed 480 ms — nie śpimy dłużej niż 100 ms, żeby
-     * ekran nie zamierał na pełną sekundę. */
-    if (ms < WIN_START_MS - 100u || ms >= WIN_START_MS)
+    if (now - armed_at < SETTLE_MS)
         return;
+    /* Tryb ciągły: raz na sekundę — inaczej gui spałoby bez przerwy i ekran by zamarł. */
+    if (auto_rec && now - last_rec < 1000u)
+        return;
+    last_rec = now;
 
-    uint32_t t = now - ms + WIN_START_MS;
-    os_delay_until(&t, 0);                 /* śpij dokładnie do 480. ms */
+    uint32_t t = now;
     os_trace_start(trace, TRACE_MAX);
     t += WIN_LEN_MS;
-    os_delay_until(&t, 0);                 /* … i do 800. — teraz pracują inni */
+    os_delay_until(&t, 0);                 /* gui śpi 320 ms — teraz pracują inni */
     trace_n = os_trace_stop();
 
     armed = auto_rec;                      /* tryb ciągły: następne nagranie za sekundę */
@@ -102,7 +115,7 @@ static void draw_cb(lv_event_t *e)
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t a;
     lv_obj_get_content_coords(obj, &a);
-    int32_t x0 = a.x1 + NAME_W, w = lv_area_get_width(&a) - NAME_W - 16;   /* 16: miejsce na „800” */
+    int32_t x0 = a.x1 + NAME_W, w = lv_area_get_width(&a) - NAME_W - 16;   /* 16: miejsce na „320” */
     int32_t h_axis = 16;
     int32_t h = lv_area_get_height(&a) - h_axis;
 
@@ -115,7 +128,7 @@ static void draw_cb(lv_event_t *e)
     lv_draw_rect_dsc_init(&rd);
     rd.radius = 0;
 
-    /* Oś czasu i znaczniki zdarzeń scenariusza. */
+    /* Oś czasu: ms od początku nagrania. */
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
     line.color = lv_palette_main(LV_PALETTE_GREY);
@@ -129,7 +142,7 @@ static void draw_cb(lv_event_t *e)
         line.p2.x = x; line.p2.y = a.y1 + h;
         lv_draw_line(layer, &line);
         char txt[8];
-        lv_snprintf(txt, sizeof txt, "%lu", (unsigned long)(WIN_START_MS + ms));
+        lv_snprintf(txt, sizeof txt, "%lu", (unsigned long)ms);
         /* LVGL 9 rysuje później (z kolejki zadań rysowania), gdy txt już nie
          * istnieje — text_local każe mu zrobić własną kopię napisu. */
         ld.text = txt;
@@ -189,26 +202,21 @@ static void draw_cb(lv_event_t *e)
 
 void ui_scope_record(void)
 {
-    armed = true;                           /* zapis bool: atomowy; resztę zrobi zadanie gui */
+    arm();                                  /* resztę zrobi zadanie gui */
 }
 
 static void rec_cb(lv_event_t *e)
 {
     (void)e;
-    armed = true;
-    lv_label_set_text(status, "nagrywam w następnej sekundzie...");
-}
-
-static void inh_cb(lv_event_t *e)
-{
-    os_mutex_set_inheritance(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
+    arm();
+    lv_label_set_text(status, "nagrywam 320 ms...");
 }
 
 static void auto_cb(lv_event_t *e)
 {
     auto_rec = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     if (auto_rec)
-        armed = true;
+        arm();
 }
 
 static lv_obj_t *labeled_switch(lv_obj_t *parent, const char *text, lv_event_cb_t cb)
@@ -237,7 +245,6 @@ void ui_scope_create(lv_obj_t *tab)
     lv_obj_t *l = ui_label(btn_rec, 14, LV_SYMBOL_PLAY " Nagraj");
     lv_obj_center(l);
     sw_auto = labeled_switch(top, "ciągle", auto_cb);
-    sw_inh = labeled_switch(top, "dziedzi-\nczenie", inh_cb);
     status = ui_label(top, 12, "");
     lv_obj_set_width(status, 150);
 
@@ -254,14 +261,9 @@ void ui_scope_create(lv_obj_t *tab)
 
 void ui_scope_update(const app_snapshot_t *s)
 {
-    if (os_mutex_inheritance())
-        lv_obj_add_state(sw_inh, LV_STATE_CHECKED);
-    else
-        lv_obj_remove_state(sw_inh, LV_STATE_CHECKED);
-
-    wait_ms = s->high_wait_last;
+    (void)s;
     if (armed && !auto_rec)
         return;                             /* zostaw „nagrywam…” */
-    lv_label_set_text_fmt(status, "wysoki czekał: %lu ms\nprzełączeń: %lu",
-                          (unsigned long)wait_ms, (unsigned long)(trace_n ? trace_n - 1u : 0u));
+    lv_label_set_text_fmt(status, "okno %lu ms\nprzełączeń: %lu", (unsigned long)WIN_LEN_MS,
+                          (unsigned long)(trace_n ? trace_n - 1u : 0u));
 }

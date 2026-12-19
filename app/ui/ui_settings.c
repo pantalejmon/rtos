@@ -1,16 +1,12 @@
 /*
  * ui_settings.c — aplikacja Ustawienia: zmiany w działającym systemie (docs/08).
  *
- * Każde ustawienie działa od razu, bez restartu:
- *   dziedziczenie priorytetu  → os_mutex_set_inheritance()   (jądro)
- *   obciążenie zadania sredni → app_mid_busy_ms              (demo inwersji)
- *   miganie diody             → app_led_toggle_ms            (zadanie led)
- *   motyw, wygaszanie ekranu  → samo GUI
- * Efekty widać na wykresach, w „oscyloskopie” i na liście zadań.
+ * Każde ustawienie działa od razu, bez restartu: motyw i wygaszanie ekranu.
+ * (Suwaki demo inwersji priorytetów i diody LD1 usunięte w etapie 8.)
  */
 #include "ui_internal.h"
 
-static lv_obj_t *sw_inh, *lb_mid, *lb_led, *lb_off, *sl_mid, *sl_led;
+static lv_obj_t *lb_off;
 
 /* Wiersz: opis po lewej (dwie linie: nazwa + podpowiedź), kontrolka po prawej. */
 static lv_obj_t *setting_row(lv_obj_t *parent, const char *name, const char *hint)
@@ -48,31 +44,10 @@ static lv_obj_t *slider(lv_obj_t *row, int32_t min, int32_t max, int32_t val, lv
 
 static void show_values(void)
 {
-    lv_label_set_text_fmt(lb_mid, "%lu ms/s", (unsigned long)app_mid_busy_ms);
-    lv_label_set_text_fmt(lb_led, "%lu ms", (unsigned long)app_led_toggle_ms);
     if (ui_screen_off_s == 0u)
         lv_label_set_text(lb_off, "nigdy");
     else
         lv_label_set_text_fmt(lb_off, "%lu s", (unsigned long)ui_screen_off_s);
-}
-
-static void inh_cb(lv_event_t *e)
-{
-    os_mutex_set_inheritance(lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED));
-}
-
-static void mid_cb(lv_event_t *e)
-{
-    /* Co 50 ms; 0 = sredni nic nie liczy (inwersja wtedy nie występuje). */
-    int32_t v = lv_slider_get_value(lv_event_get_target_obj(e));
-    app_mid_busy_ms = (uint32_t)(v / 50 * 50);
-    show_values();
-}
-
-static void led_cb(lv_event_t *e)
-{
-    app_led_toggle_ms = (uint32_t)lv_slider_get_value(lv_event_get_target_obj(e));
-    show_values();
 }
 
 static void off_cb(lv_event_t *e)
@@ -95,17 +70,7 @@ void ui_settings_create(lv_obj_t *tab)
     lv_obj_set_scrollable(tab, true);       /* lista dłuższa niż ekran: przewijana palcem */
     lv_obj_set_scroll_dir(tab, LV_DIR_VER);
 
-    lv_obj_t *r = setting_row(tab, "Dziedziczenie priorytetu", "wyłącz i zobacz inwersję w Oscyloskopie");
-    sw_inh = lv_switch_create(r);
-    lv_obj_add_event_cb(sw_inh, inh_cb, LV_EVENT_VALUE_CHANGED, NULL);
-
-    r = setting_row(tab, "Obciążenie: sredni", "ms liczenia na sekundę (prio 3); > 0 = inwersja w Oscyloskopie");
-    sl_mid = slider(r, 0, 800, (int32_t)app_mid_busy_ms, mid_cb, &lb_mid);
-
-    r = setting_row(tab, "Dioda LD1", "co ile zmienia stan");
-    sl_led = slider(r, 50, 1000, (int32_t)app_led_toggle_ms, led_cb, &lb_led);
-
-    r = setting_row(tab, "Wygaszanie ekranu", "po tylu sekundach bez dotyku");
+    lv_obj_t *r = setting_row(tab, "Wygaszanie ekranu", "po tylu sekundach bez dotyku");
     slider(r, 0, 300, (int32_t)ui_screen_off_s, off_cb, &lb_off);
 
     r = setting_row(tab, "Ciemny motyw", "przebudowuje cały interfejs");
@@ -120,18 +85,5 @@ void ui_settings_create(lv_obj_t *tab)
 void ui_settings_update(const app_snapshot_t *s)
 {
     (void)s;
-    /* Dziedziczenie można zmienić też w Oscyloskopie — pokaż aktualny stan. */
-    if (os_mutex_inheritance())
-        lv_obj_add_state(sw_inh, LV_STATE_CHECKED);
-    else
-        lv_obj_remove_state(sw_inh, LV_STATE_CHECKED);
-
-    /* Wartości mogły się zmienić z konsoli (komenda `sredni`) — pokaż aktualne,
-     * chyba że ktoś właśnie trzyma suwak palcem. */
-    if (!lv_obj_has_state(sl_mid, LV_STATE_PRESSED))
-        lv_slider_set_value(sl_mid, (int32_t)app_mid_busy_ms, LV_ANIM_OFF);
-    if (!lv_obj_has_state(sl_led, LV_STATE_PRESSED))
-        lv_slider_set_value(sl_led, (int32_t)app_led_toggle_ms, LV_ANIM_OFF);
     show_values();
-
 }

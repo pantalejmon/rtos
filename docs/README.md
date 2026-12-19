@@ -40,6 +40,7 @@ W tekście są cztery rodzaje ramek:
 | 06 | [Sterowniki pod RTOS-em](06-sterowniki.md) | DMA, pamięć SDRAM, akcelerator grafiki, dotyk | kolorowy pulpit, dotyk, `bench` |
 | 07 | [Sieć: Ethernet i lwIP](07-siec.md) | PHY, MAC, deskryptory DMA, port lwIP na nasze jądro, TCP | ping, DHCP, pulpit w przeglądarce |
 | 08 | [Interfejs graficzny](08-gui.md) | LVGL na naszym jądrze, czcionka TTF, pamięć i cache, płynność, zapis przełączeń | dotykowy pulpit, wykresy, „oscyloskop” zadań |
+| 09 | [Diagnostyka BMW](09-diagnostyka-bmw.md) | HSFZ/UDS przez ENET, jeden kod na PC i płytce, zadanie z blokującym klientem, biała lista | ekran xDrive: moment na przednią oś z symulatora po sieci |
 
 ## Jak uruchomić
 

@@ -1,26 +1,24 @@
 /*
- * main.c — etap 7: interfejs graficzny (docs/08). Bazą są dema etapów 4–6.
+ * main.c — etap 8: diagnostyka BMW (docs/09-diagnostyka-bmw.md). Bazą jest GUI z etapu 7 (docs/08);
+ * zadania demonstracyjne z etapów 4–5 (inwersja priorytetów, miganie diody) usunięte.
  *
  * Zadania (większy priorytet = ważniejsze):
  *   tcpip     8  wątek lwIP: ARP, IP, ping, DHCP, TCP (tworzy go lwIP, net/sys_arch.c)
  *   eth       7  ramki z Ethernetu → lwIP, stan kabla (net/net.c)
- *   top       6  co sekundę zbiera statystyki do migawki (GUI, www, komenda `top`)
- *   wysoki    5  ┐ inwersja priorytetów: niski bierze mutex `zasob`, wysoki chce
- *   sredni    3  │ go chwilę później, a sredni w tym czasie liczy (domyślnie 200 ms). GUI
- *   niski     1  ┘ pokazuje, jak długo wysoki czekał — z dziedziczeniem i bez
+ *   top       6  co sekundę zbiera statystyki do migawki (GUI, www, `top`); miga też LD1
+ *   xdrive    5  klient HSFZ: moment na przednią oś z LMV co 100 ms (app/xdrive_src.c)
  *   konsola   4  odbiera bajty (sterownik console: przerwanie → kolejka), składa linie, komendy
  *   przycisk  4  czeka na semafor od przerwania przycisku B1
  *   dotyk     4  czeka na przerwanie od kontrolera dotyku, czyta pozycję przez I2C
  *   www       4  serwer HTTP na porcie 80: ten sam pulpit w przeglądarce (app/www.c)
- *   gui       4  LVGL: ekran dotykowy z zakładkami (app/ui/, docs/08)
- *   led       2  miga LD1
+ *   gui       4  LVGL: ekran dotykowy, aplikacje (app/ui/, docs/08)
  *   idle      0  (jądro)
  *
  * Obiekty synchronizacji:
  *   (w drivers/console.c: kolejka odbioru, semafor końca DMA, mutex nadawania)
  *   button_sem  semafor: przerwanie EXTI (przycisk) → zadanie przycisk
  *   con_mutex   mutex: UART (printf), ekran i migawka statystyk — jeden piszący naraz
- *   res_mutex   mutex: „wspólny zasób” w scenariuszu inwersji
+ *   (w app/xdrive_src.c: mutex ostatniego odczytu xDrive)
  *
  * Ekran należy do zadania gui (LVGL), UART to konsola: wpisz `help`.
  * printf idzie przez DMA (drivers/console.c) — komenda `bench` pokazuje różnicę.
@@ -53,30 +51,21 @@
 
 #define PRIO_ETH            7u          /* wątek tcpip ma 8 (TCPIP_THREAD_PRIO w lwipopts.h) */
 #define PRIO_TOP            6u
-#define PRIO_HIGH           5u
 #define PRIO_XDRIVE         5u          /* klient HSFZ: zwykle śpi w netconn_recv; odczyt ważniejszy niż rysowanie */
 #define XDRIVE_STACK_WORDS  1024u       /* 4 KB: snprintf, odpowiedź UDS (256 B), wywołania netconn */
 #define PRIO_CONSOLE        4u
 #define PRIO_BUTTON         4u
 #define PRIO_TOUCH          4u
 #define PRIO_WWW            4u
-#define PRIO_GUI            4u          /* nad sredni: liczenie sredniego nie zamraża ekranu */
+#define PRIO_GUI            4u
 #define GUI_STACK_WORDS     4096u       /* 16 KB: LVGL rysuje rekurencyjnie (kontrolki w kontrolkach);
                                          * przy 8 KB zostawało < 1,5 KB zapasu (docs/08) */
 #define GUI_HEAP_BYTES      (2u * 1024u * 1024u)   /* sterta LVGL w SDRAM: kontrolki, litery (docs/08) */
-#define PRIO_MID            3u
-#define PRIO_LED            2u
-#define PRIO_LOW            1u
-
-/* Scenariusz inwersji: w każdej sekundzie, w ms od jej początku. */
-/* Momenty scenariusza (INV_*) są w app.h — „oscyloskop” w GUI też ich używa. */
-volatile uint32_t app_mid_busy_ms   = 0u;      /* 0 = sredni nic nie liczy; suwak w Ustawieniach */
-volatile uint32_t app_led_toggle_ms = 500u;
 
 /* ---- Zadania i obiekty ---------------------------------------------------- */
 
 static tcb_t xdrive_tcb;
-static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, gui_tcb, mid_tcb, led_tcb, low_tcb;
+static tcb_t top_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, gui_tcb;
 
 static uint32_t top_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t console_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
@@ -84,21 +73,15 @@ static uint32_t button_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t touch_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t www_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t gui_stack[GUI_STACK_WORDS] OS_STACK_ALIGN;
-static uint32_t high_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
-static uint32_t mid_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
-static uint32_t led_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
-static uint32_t low_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t xdrive_stack[XDRIVE_STACK_WORDS] OS_STACK_ALIGN;
 
 static os_sem_t   button_sem;
 static os_mutex_t con_mutex;
-static os_mutex_t res_mutex;
 
 /* Liczniki zdarzeń. Każdy zapisuje jedno zadanie (albo jedno przerwanie), a top
  * tylko czyta — 32-bitowy odczyt/zapis jest na Cortex-M atomowy. */
 static volatile uint32_t rx_bytes;
 static volatile uint32_t button_presses, button_bounces;
-static volatile uint32_t high_wait_last, high_wait_max;
 static volatile uint32_t touch_presses, touch_errors;
 static volatile uint16_t touch_x, touch_y;
 static volatile uint8_t  touch_points;
@@ -107,15 +90,6 @@ static char last_line[48];              /* chroni con_mutex */
 
 static void con_lock(void)   { os_mutex_lock(&con_mutex, OS_WAIT_FOREVER); }
 static void con_unlock(void) { os_mutex_unlock(&con_mutex); }
-
-/* Aktywne liczenie przez `ms` milisekund (udaje pracę; da się wywłaszczyć). */
-static void busy_ms(uint32_t ms)
-{
-    uint32_t start = os_ticks();
-    while (os_ticks() - start < ms)
-    {
-    }
-}
 
 /* ---- Przerwania (callbacki z BSP) ----------------------------------------- */
 
@@ -128,8 +102,7 @@ void bsp_button_callback(void)
 /* ---- Statystyki i pulpit --------------------------------------------------- */
 
 static tcb_t *const app_tasks[] = {
-    &top_tcb, &high_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &gui_tcb, &mid_tcb, &led_tcb,
-    &low_tcb,
+    &top_tcb, &xdrive_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &gui_tcb,
 };
 enum {
     N_APP   = sizeof app_tasks / sizeof app_tasks[0],
@@ -217,7 +190,7 @@ static void outf(out_fn out, const char *fmt, ...)
 /* Rysuje pulpit przez `out` — na ekran albo na UART. Wołać z con_mutex. */
 static void render(out_fn out)
 {
-    outf(out, C_TITLE "=== " OS_NAME " - etap 7: GUI ===                         t = %lu s" C_OFF "\n",
+    outf(out, C_TITLE "=== " OS_NAME " - etap 8: diagnostyka BMW ===              t = %lu s" C_OFF "\n",
          (unsigned long)snap_time_s);
     outf(out, C_HEAD "%-10s %4s  %-6s %7s  %-9s %10s" C_OFF "\n",
          "zadanie", "prio", "stan", "CPU", "stos [B]", "uruchomien");
@@ -241,9 +214,6 @@ static void render(out_fn out)
     }
     outf(out, "przelaczen/s: %lu   spoznienie top: %lu ms\n",
          (unsigned long)snap_switches, (unsigned long)snap_late);
-    outf(out, C_SECT "inwersja" C_OFF " (dziedziczenie %s): wysoki czekal na mutex %lu ms (max %lu)\n",
-         os_mutex_inheritance() ? "wl." : "WYL.",
-         (unsigned long)high_wait_last, (unsigned long)high_wait_max);
     outf(out, C_SECT "uart" C_OFF ": %lu B, zgubione %lu/%lu, ostatnia linia \"%.24s\"\n",
          (unsigned long)rx_bytes, (unsigned long)console_rx_dropped(),
          (unsigned long)bsp_console_rx_overruns(), last_line);
@@ -295,6 +265,7 @@ static void top_task(void *arg)
     for (;;)
     {
         os_delay_until(&wake, 1000);
+        bsp_led_toggle();               /* LD1 co sekundę: system żyje (zamiast osobnego zadania led) */
         uint32_t late  = os_ticks() - wake;
         uint32_t total = os_cycles() - prev_total;
         uint32_t sw    = os_context_switches();
@@ -345,8 +316,6 @@ void app_snapshot(app_snapshot_t *s)
     memcpy(s->task, snap, sizeof snap);
     s->switches = snap_switches;
     s->late_ms  = snap_late;
-    s->high_wait_last = high_wait_last;
-    s->high_wait_max  = high_wait_max;
     s->net      = snap_net;
     s->www_requests   = www_requests();
     s->touch_presses  = touch_presses;
@@ -354,54 +323,7 @@ void app_snapshot(app_snapshot_t *s)
     con_unlock();
 }
 
-/* ---- Inwersja priorytetów -------------------------------------------------- */
-
-static void low_task(void *arg)
-{
-    (void)arg;
-    uint32_t wake = INV_LOW_AT;
-    os_delay_until(&wake, 0);           /* okres 0 = „śpij do `wake`” (pierwszy raz w 500 ms) */
-    for (;;)
-    {
-        os_mutex_lock(&res_mutex, OS_WAIT_FOREVER);
-        busy_ms(INV_LOW_HOLD_MS);       /* praca na wspólnym zasobie */
-        os_mutex_unlock(&res_mutex);
-        os_delay_until(&wake, 1000);
-    }
-}
-
-static void high_task(void *arg)
-{
-    (void)arg;
-    uint32_t wake = INV_HIGH_AT;
-    os_delay_until(&wake, 0);
-    for (;;)
-    {
-        uint32_t t0 = os_ticks();
-        os_mutex_lock(&res_mutex, OS_WAIT_FOREVER);
-        uint32_t waited = os_ticks() - t0;
-        os_mutex_unlock(&res_mutex);
-
-        high_wait_last = waited;
-        if (waited > high_wait_max)
-            high_wait_max = waited;
-        os_delay_until(&wake, 1000);
-    }
-}
-
-static void mid_task(void *arg)
-{
-    (void)arg;
-    uint32_t wake = INV_MID_AT;
-    os_delay_until(&wake, 0);
-    for (;;)
-    {
-        busy_ms(app_mid_busy_ms);       /* nie potrzebuje mutexu, ale ma priorytet wyższy niż niski */
-        os_delay_until(&wake, 1000);
-    }
-}
-
-/* ---- Konsola, przycisk, dioda --------------------------------------------- */
+/* ---- Konsola i przycisk --------------------------------------------- */
 
 /* Zapis i odczyt całej wolnej SDRAM. Bez con_mutex — trwa kilkaset ms, a pulpit
  * w tym czasie ma się odświeżać. */
@@ -568,7 +490,6 @@ static void handle_line(const char *line, uint32_t chars)
     {
         printf("komendy:\n"
                "  top    pulpit z ostatniej sekundy (to samo, co na ekranie)\n"
-               "  reset  zeruj max czasu czekania w inwersji\n"
                "  bench  wyslij 1,5 KB przez DMA i zmierz zajetosc procesora\n"
                "  bench poll  to samo, znak po znaku (odpytywanie)\n"
                "  memtest  zapisz i sprawdz wolna SDRAM (bez sterty GUI)\n"
@@ -579,12 +500,10 @@ static void handle_line(const char *line, uint32_t chars)
                "  wstecz  jak przycisk <: tam, skad otwarto aplikacje\n"
                "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie, 5 xDrive\n"
                "  tab N  Monitor, zakladka N: 0 Przeglad, 1 Zadania, 2 Wykresy, 3 Oscyloskop, 4 Siec\n"
-               "  nagraj  oscyloskop: nagraj 480-800 ms najblizszej sekundy\n"
+               "  nagraj  oscyloskop: nagraj najblizsze 320 ms (kto mial procesor)\n"
                "  gra    Rozszczepienie: pokaz, komputer gra sam ze soba\n"
                "  xdrive sym|brak|tyl|4x4|moment N  ekran xDrive: symulator na plytce\n"
                "  xdrive ip A.B.C.D [port] | szukaj | stan  ekran xDrive: odczyt po HSFZ (auto / symulator na PC)\n"
-               "  sredni N  zadanie sredni liczy N ms na sekunde (0-800; inwersja)\n"
-               "  dziedziczenie 0|1  wylacz / wlacz dziedziczenie priorytetu\n"
                "  help   ta pomoc\n"
                "inne linie: echo z liczba znakow (test, czy nic nie ginie)\n");
     }
@@ -658,17 +577,6 @@ static void handle_line(const char *line, uint32_t chars)
         ui_show_app(UI_APP_XDRIVE);
         xdrive_src_command(line[6] == ' ' ? line + 7 : "");
     }
-    else if (strncmp(line, "sredni ", 7) == 0)
-    {
-        unsigned long ms = strtoul(line + 7, NULL, 10);
-        app_mid_busy_ms = ms > 800u ? 800u : (uint32_t)ms;
-        printf("sredni: %lu ms na sekunde\n", (unsigned long)app_mid_busy_ms);
-    }
-    else if (strcmp(line, "dziedziczenie 0") == 0 || strcmp(line, "dziedziczenie 1") == 0)
-    {
-        os_mutex_set_inheritance(line[14] == '1');
-        printf("dziedziczenie priorytetu: %s\n", os_mutex_inheritance() ? "wlaczone" : "WYLACZONE");
-    }
     else if (strcmp(line, "net") == 0)
     {
         con_unlock();
@@ -676,11 +584,6 @@ static void handle_line(const char *line, uint32_t chars)
         net_info(&n);                   /* bez con_mutex: bierze blokadę lwIP */
         con_lock();
         print_net(&n);
-    }
-    else if (strcmp(line, "reset") == 0)
-    {
-        high_wait_max = 0;
-        printf("max wyzerowany\n");
     }
     else
     {
@@ -813,16 +716,6 @@ bool app_touch(int32_t *x, int32_t *y)
     return true;
 }
 
-static void led_task(void *arg)
-{
-    (void)arg;
-    for (;;)
-    {
-        bsp_led_toggle();
-        os_delay(app_led_toggle_ms);    /* zmienia się z ekranu Ustawienia */
-    }
-}
-
 /* ---- Start ------------------------------------------------------------------ */
 
 int main(void)
@@ -832,7 +725,7 @@ int main(void)
     bool lcd = lcd_console_init();      /* także SDRAM — bufor ramki leży w niej */
     port_init(bsp_core_clock_hz(), OS_TICK_HZ);
 
-    printf("\n=== " OS_NAME " - etap 7: interfejs graficzny (LVGL) ===\n");
+    printf("\n=== " OS_NAME " - etap 8: diagnostyka BMW ===\n");
     printf("plytka: %s, rdzen: %lu MHz, ekran: %s\n", bsp_board_name(),
            (unsigned long)(bsp_core_clock_hz() / 1000000u), lcd ? "pulpit (SDRAM OK)" : "brak");
     printf("wpisz help i Enter\n");
@@ -842,11 +735,9 @@ int main(void)
     i2c_init(PORT_MAX_SYSCALL_PRIO);       /* I2C3 + linia INT dotyku */
     os_sem_init(&button_sem, 0);
     os_mutex_init(&con_mutex);
-    os_mutex_init(&res_mutex);
     xdrive_src_init();
 
     os_task_create(&top_tcb,     "top",      top_task,     NULL, PRIO_TOP,     top_stack,     BIG_STACK_WORDS);
-    os_task_create(&high_tcb,    "wysoki",   high_task,    NULL, PRIO_HIGH,    high_stack,    SMALL_STACK_WORDS);
     os_task_create(&console_tcb, "konsola",  console_task, NULL, PRIO_CONSOLE, console_stack, BIG_STACK_WORDS);
     os_task_create(&button_tcb,  "przycisk", button_task,  NULL, PRIO_BUTTON,  button_stack,  BIG_STACK_WORDS);
     os_task_create(&touch_tcb,   "dotyk",    touch_task,   NULL, PRIO_TOUCH,   touch_stack,   SMALL_STACK_WORDS);
@@ -855,9 +746,6 @@ int main(void)
     ui_cfg.disp = lcd_console_display();
     ui_cfg.heap = ext_ram_gui(&ui_cfg.heap_size);
     os_task_create(&gui_tcb,     "gui",      ui_task,      &ui_cfg,      PRIO_GUI,     gui_stack,     GUI_STACK_WORDS);
-    os_task_create(&mid_tcb,     "sredni",   mid_task,     NULL, PRIO_MID,     mid_stack,     SMALL_STACK_WORDS);
-    os_task_create(&led_tcb,     "led",      led_task,     NULL, PRIO_LED,     led_stack,     SMALL_STACK_WORDS);
-    os_task_create(&low_tcb,     "niski",    low_task,     NULL, PRIO_LOW,     low_stack,     SMALL_STACK_WORDS);
     os_task_create(&xdrive_tcb,  "xdrive",   xdrive_task,  NULL, PRIO_XDRIVE,  xdrive_stack,  XDRIVE_STACK_WORDS);
     net_start(PRIO_ETH, PORT_MAX_SYSCALL_PRIO, on_net_event);   /* zadanie eth: sprzęt, lwIP, DHCP */
 
