@@ -21,6 +21,7 @@ typedef enum {
     UI_APP_GAME,                        /* Rozszczepienie */
     UI_APP_SETTINGS,
     UI_APP_ABOUT,
+    UI_APP_XDRIVE,                      /* xDrive: moment na przednią oś (projekt ~/projekty/xdrive) */
     UI_APP_COUNT,
     UI_HOME = -1,                       /* pulpit z widżetami */
     UI_MENU = -2,                       /* menu: siatka wszystkich aplikacji */

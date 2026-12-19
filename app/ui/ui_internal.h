@@ -8,6 +8,7 @@
  *     Monitor systemu (ui_monitor.c) — zakładki Przegląd, Zadania, Wykresy, Oscyloskop, Sieć,
  *     Dziennik systemu (ui_log.c) — wszystko z printf, jak terminal na UART,
  *     Rozszczepienie (ui_game.c), Ustawienia (ui_settings.c), O systemie (ui_about.c),
+ *     xDrive (ui_xdrive.c) — moment na przednią oś, dane z xdrive_src.c,
  *   pasek stanu (ui.c) — na warstwie lv_layer_top, nad każdym ekranem.
  *
  * Każdy ekran/zakładka to para funkcji:
@@ -78,6 +79,7 @@ void ui_scope_create(lv_obj_t *tab);
 void ui_scope_update(const app_snapshot_t *s);
 void ui_settings_create(lv_obj_t *tab);
 void ui_settings_update(const app_snapshot_t *s);
+void ui_xdrive_create(lv_obj_t *content);     /* xDrive: też własny timer (ui_xdrive.c) */
 void ui_game_create(lv_obj_t *content);       /* gra: bez update — żyje własnym timerem */
 
 /* „Oscyloskop”: nagranie przełączeń (zadanie gui śpi w tym czasie). */

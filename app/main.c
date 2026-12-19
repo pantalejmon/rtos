@@ -46,6 +46,7 @@
 #include "touch.h"
 #include "ui.h"
 #include "www.h"
+#include "xdrive_src.h"
 
 #define SMALL_STACK_WORDS   256u        /* 1 KB */
 #define BIG_STACK_WORDS     512u        /* 2 KB: zadania z printf/snprintf */
@@ -572,10 +573,11 @@ static void handle_line(const char *line, uint32_t chars)
                "  home   pulpit (to samo robi przycisk B1)\n"
                "  menu   menu aplikacji\n"
                "  wstecz  jak przycisk <: tam, skad otwarto aplikacje\n"
-               "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie\n"
+               "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie, 5 xDrive\n"
                "  tab N  Monitor, zakladka N: 0 Przeglad, 1 Zadania, 2 Wykresy, 3 Oscyloskop, 4 Siec\n"
                "  nagraj  oscyloskop: nagraj 480-800 ms najblizszej sekundy\n"
                "  gra    Rozszczepienie: pokaz, komputer gra sam ze soba\n"
+               "  xdrive sym|brak|tyl|4x4|moment N  ekran xDrive: dane z symulatora na plytce\n"
                "  sredni N  zadanie sredni liczy N ms na sekunde (0-800; inwersja)\n"
                "  dziedziczenie 0|1  wylacz / wlacz dziedziczenie priorytetu\n"
                "  help   ta pomoc\n"
@@ -645,6 +647,11 @@ static void handle_line(const char *line, uint32_t chars)
         ui_show_app(UI_APP_GAME);
         ui_game_demo();
         printf("gra: pokaz (komputer kontra komputer)\n");
+    }
+    else if (strncmp(line, "xdrive", 6) == 0)
+    {
+        ui_show_app(UI_APP_XDRIVE);
+        xdrive_src_command(line[6] == ' ' ? line + 7 : "");
     }
     else if (strncmp(line, "sredni ", 7) == 0)
     {

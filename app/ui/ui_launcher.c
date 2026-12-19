@@ -38,6 +38,7 @@ static const struct {
     [UI_APP_GAME]     = { "Rozszczepienie", 0x7e57c2, 0x311b92 },
     [UI_APP_SETTINGS] = { "Ustawienia",     0x78909c, 0x37474f },
     [UI_APP_ABOUT]    = { "O systemie",     0x42a5f5, 0x0d47a1 },
+    [UI_APP_XDRIVE]   = { "xDrive",         0xffa726, 0xbf360c },
 };
 
 #define ICON_MENU UI_APP_COUNT              /* „aplikacja” z doku: przycisk menu */
@@ -163,6 +164,21 @@ static void icon_draw_cb(lv_event_t *e)
         lv_draw_arc(layer, &d);
         circle(layer, 36, 26, 3, w, LV_OPA_COVER);
         fill(layer, 33, 33, 39, 49, w, LV_OPA_COVER, 2);
+        break;
+    }
+    case UI_APP_XDRIVE:
+    {
+        /* Napęd z góry: dwie osie z kołami, wał tylny i jaśniejszy wał przedni. */
+        for (int i = 0; i < 2; i++)
+        {
+            int32_t x = i ? 54 : 18;
+            line(layer, x, 16, x, 56, 3, w, LV_OPA_COVER);
+            fill(layer, x - 6, 10, x + 6, 20, w, LV_OPA_COVER, 2);
+            fill(layer, x - 6, 52, x + 6, 62, w, LV_OPA_COVER, 2);
+        }
+        fill(layer, 30, 30, 42, 42, w, LV_OPA_90, 2);   /* LMV */
+        line(layer, 42, 36, 54, 36, 3, w, LV_OPA_COVER);
+        line(layer, 18, 36, 30, 36, 5, lv_color_hex(0xfff3e0), LV_OPA_COVER);
         break;
     }
     default:

@@ -155,6 +155,7 @@ const char *ui_app_name(int app)
     case UI_APP_GAME:     return "Rozszczepienie";
     case UI_APP_SETTINGS: return "Ustawienia";
     case UI_APP_ABOUT:    return "O systemie";
+    case UI_APP_XDRIVE:   return "xDrive";
     default:              return OS_NAME;
     }
 }
@@ -282,6 +283,8 @@ static lv_obj_t *app_screen_create(int app)
         ui_game_create(content);
     else if (app == UI_APP_SETTINGS)
         ui_settings_create(content);
+    else if (app == UI_APP_XDRIVE)
+        ui_xdrive_create(content);
     else
         ui_about_create(content);
     return scr;
