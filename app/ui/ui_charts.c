@@ -6,7 +6,7 @@
  *   │      ╱╲    ╱╲    ╱╲    ╱╲    ╱╲        │   60 punktów, nowy co sekundę,
  *   │ ____╱  ╲__╱  ╲__╱  ╲__╱  ╲__╱  ╲___   │   stare przesuwają się w lewo
  *   └──────────────────────────────────────┘
- *   ■ razem 26%  ■ xdrive 1%  ■ gui 3%  ■ sieć 1%
+ *   ■ razem 26%  ■ bmw 1%  ■ gui 3%  ■ sieć 1%
  *
  * Dane zbieramy do wszystkich trzech wykresów stale — po przełączeniu od razu
  * widać całą minutę historii.
@@ -90,7 +90,7 @@ void ui_charts_create(lv_obj_t *tab)
 
     lv_chart_set_axis_range(charts[CH_CPU], LV_CHART_AXIS_PRIMARY_Y, 0, 100);
     s_total = series(charts[CH_CPU], UI_C_ACCENT);
-    s_xd   = series(charts[CH_CPU], ui_task_color("xdrive"));
+    s_xd   = series(charts[CH_CPU], ui_task_color("bmw"));
     s_gui   = series(charts[CH_CPU], ui_task_color("gui"));
     s_net   = series(charts[CH_CPU], ui_task_color("tcpip"));
     lv_label_set_text(scale_lbl[CH_CPU], "0–100% procesora, ostatnie 60 s");
@@ -140,17 +140,17 @@ void ui_charts_update(const app_snapshot_t *s)
 {
     /* CPU: razem i trzy zadania, które warto obserwować. */
     uint32_t total = (ui_cpu_permille(s) + 5u) / 10u;
-    uint32_t xd = pct(ui_find_task(s, "xdrive"));
+    uint32_t xd = pct(ui_find_task(s, "bmw"));
     uint32_t gui = pct(ui_find_task(s, "gui"));
     uint32_t net = pct(ui_find_task(s, "tcpip")) + pct(ui_find_task(s, "eth"));
     lv_chart_set_next_value(charts[CH_CPU], s_total, (int32_t)total);
     lv_chart_set_next_value(charts[CH_CPU], s_xd, (int32_t)xd);
     lv_chart_set_next_value(charts[CH_CPU], s_gui, (int32_t)gui);
     lv_chart_set_next_value(charts[CH_CPU], s_net, (int32_t)net);
-    lv_label_set_text_fmt(legend[CH_CPU], "#%06lx " LV_SYMBOL_STOP "# razem %lu%%   #%06lx " LV_SYMBOL_STOP "# xdrive %lu%%   "
+    lv_label_set_text_fmt(legend[CH_CPU], "#%06lx " LV_SYMBOL_STOP "# razem %lu%%   #%06lx " LV_SYMBOL_STOP "# bmw %lu%%   "
                           "#%06lx " LV_SYMBOL_STOP "# gui %lu%%   #%06lx " LV_SYMBOL_STOP "# sieć %lu%%",
                           (unsigned long)lv_color_to_u32(UI_C_ACCENT) & 0xFFFFFFu, (unsigned long)total,
-                          (unsigned long)lv_color_to_u32(ui_task_color("xdrive")) & 0xFFFFFFu, (unsigned long)xd,
+                          (unsigned long)lv_color_to_u32(ui_task_color("bmw")) & 0xFFFFFFu, (unsigned long)xd,
                           (unsigned long)lv_color_to_u32(ui_task_color("gui")) & 0xFFFFFFu, (unsigned long)gui,
                           (unsigned long)lv_color_to_u32(ui_task_color("tcpip")) & 0xFFFFFFu, (unsigned long)net);
 

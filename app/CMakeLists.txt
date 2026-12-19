@@ -16,7 +16,10 @@ add_executable(rtos
     ui/ui_settings.c
     ui/ui_game.c
     ui/ui_xdrive.c
+    ui/ui_dtc.c
+    ui/ui_live.c
     xdrive_src.c
+    bmw_link.c
     game/fission.c
     ${PROJECT_SOURCE_DIR}/third_party/font6x12/font6x12.c
 )
@@ -25,7 +28,7 @@ set_target_properties(rtos PROPERTIES SUFFIX ".elf")
 # Ekrany GUI wołają LVGL setki razy na klatkę — z -O2 także w wersji Debug (docs/08).
 set_source_files_properties(ui/ui.c ui/ui_launcher.c ui/ui_monitor.c ui/ui_overview.c ui/ui_about.c ui/ui_log.c
                             ui/ui_tasks.c ui/ui_charts.c ui/ui_scope.c ui/ui_net.c
-                            ui/ui_settings.c ui/ui_game.c ui/ui_xdrive.c game/fission.c PROPERTIES COMPILE_OPTIONS "-O2")
+                            ui/ui_settings.c ui/ui_game.c ui/ui_xdrive.c ui/ui_dtc.c ui/ui_live.c game/fission.c PROPERTIES COMPILE_OPTIONS "-O2")
 target_include_directories(rtos PRIVATE ${PROJECT_SOURCE_DIR}/third_party/font6x12 ${CMAKE_CURRENT_SOURCE_DIR} ui)
 
 # Każda biblioteka OBJECT musi być wymieniona wprost: zależność przechodnia

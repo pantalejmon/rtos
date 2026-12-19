@@ -117,7 +117,7 @@ const char *ui_state_text(const app_task_row_t *r)
 lv_color_t ui_task_color(const char *name)
 {
     static const struct { const char *name; lv_palette_t p; } map[] = {
-        { "xdrive", LV_PALETTE_ORANGE }, { "gui",    LV_PALETTE_PURPLE },
+        { "bmw",    LV_PALETTE_ORANGE }, { "gui",    LV_PALETTE_PURPLE },
         { "tcpip",  LV_PALETTE_GREEN },  { "eth",    LV_PALETTE_LIGHT_GREEN },
         { "top",    LV_PALETTE_CYAN },   { "www",    LV_PALETTE_LIME },
         { "dotyk",  LV_PALETTE_PINK },   { "konsola", LV_PALETTE_YELLOW },
@@ -155,6 +155,8 @@ const char *ui_app_name(int app)
     case UI_APP_SETTINGS: return "Ustawienia";
     case UI_APP_ABOUT:    return "O systemie";
     case UI_APP_XDRIVE:   return "xDrive";
+    case UI_APP_DTC:      return "Błędy";
+    case UI_APP_LIVE:     return "Odczyty";
     default:              return OS_NAME;
     }
 }
@@ -284,6 +286,10 @@ static lv_obj_t *app_screen_create(int app)
         ui_settings_create(content);
     else if (app == UI_APP_XDRIVE)
         ui_xdrive_create(content);
+    else if (app == UI_APP_DTC)
+        ui_dtc_create(content);
+    else if (app == UI_APP_LIVE)
+        ui_live_create(content);
     else
         ui_about_create(content);
     return scr;

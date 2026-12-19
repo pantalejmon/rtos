@@ -39,6 +39,8 @@ static const struct {
     [UI_APP_SETTINGS] = { "Ustawienia",     0x78909c, 0x37474f },
     [UI_APP_ABOUT]    = { "O systemie",     0x42a5f5, 0x0d47a1 },
     [UI_APP_XDRIVE]   = { "xDrive",         0xffa726, 0xbf360c },
+    [UI_APP_DTC]      = { "Błędy",          0xef5350, 0x8e0000 },
+    [UI_APP_LIVE]     = { "Odczyty",        0x26c6da, 0x00606f },
 };
 
 #define ICON_MENU UI_APP_COUNT              /* „aplikacja” z doku: przycisk menu */
@@ -179,6 +181,34 @@ static void icon_draw_cb(lv_event_t *e)
         fill(layer, 30, 30, 42, 42, w, LV_OPA_90, 2);   /* LMV */
         line(layer, 42, 36, 54, 36, 3, w, LV_OPA_COVER);
         line(layer, 18, 36, 30, 36, 5, lv_color_hex(0xfff3e0), LV_OPA_COVER);
+        break;
+    }
+    case UI_APP_DTC:
+    {
+        /* Trójkąt ostrzegawczy z wykrzyknikiem — jak kontrolka. */
+        lv_color_t y = lv_color_hex(0xffeb3b);
+        line(layer, 36, 14, 60, 56, 5, y, LV_OPA_COVER);
+        line(layer, 60, 56, 12, 56, 5, y, LV_OPA_COVER);
+        line(layer, 12, 56, 36, 14, 5, y, LV_OPA_COVER);
+        line(layer, 36, 28, 36, 42, 5, w, LV_OPA_COVER);
+        circle(layer, 36, 50, 3, w, LV_OPA_COVER);
+        break;
+    }
+    case UI_APP_LIVE:
+    {
+        /* Zegar: łuk ze wskazówką. */
+        lv_draw_arc_dsc_t d;
+        lv_draw_arc_dsc_init(&d);
+        d.color = w;
+        d.width = P(5);
+        d.center.x = ix + P(36);
+        d.center.y = iy + P(42);
+        d.radius = (uint16_t)P(24);
+        d.start_angle = 150;
+        d.end_angle = 30;
+        lv_draw_arc(layer, &d);
+        line(layer, 36, 42, 50, 26, 4, lv_color_hex(0xffeb3b), LV_OPA_COVER);
+        circle(layer, 36, 42, 4, w, LV_OPA_COVER);
         break;
     }
     default:

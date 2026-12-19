@@ -6,7 +6,7 @@
  *   tcpip     8  wątek lwIP: ARP, IP, ping, DHCP, TCP (tworzy go lwIP, net/sys_arch.c)
  *   eth       7  ramki z Ethernetu → lwIP, stan kabla (net/net.c)
  *   top       6  co sekundę zbiera statystyki do migawki (GUI, www, `top`); miga też LD1
- *   xdrive    5  klient HSFZ: moment na przednią oś z LMV co 100 ms (app/xdrive_src.c)
+ *   bmw       5  łącze z autem (HSFZ): xDrive co 100 ms, Odczyty, skan Błędów (app/bmw_link.c)
  *   konsola   4  odbiera bajty (sterownik console: przerwanie → kolejka), składa linie, komendy
  *   przycisk  4  czeka na semafor od przerwania przycisku B1
  *   dotyk     4  czeka na przerwanie od kontrolera dotyku, czyta pozycję przez I2C
@@ -18,7 +18,7 @@
  *   (w drivers/console.c: kolejka odbioru, semafor końca DMA, mutex nadawania)
  *   button_sem  semafor: przerwanie EXTI (przycisk) → zadanie przycisk
  *   con_mutex   mutex: UART (printf), ekran i migawka statystyk — jeden piszący naraz
- *   (w app/xdrive_src.c: mutex ostatniego odczytu xDrive)
+ *   (w app/bmw_link.c i app/xdrive_src.c: mutexy wyników aplikacji BMW)
  *
  * Ekran należy do zadania gui (LVGL), UART to konsola: wpisz `help`.
  * printf idzie przez DMA (drivers/console.c) — komenda `bench` pokazuje różnicę.
@@ -44,6 +44,7 @@
 #include "touch.h"
 #include "ui.h"
 #include "www.h"
+#include "bmw_link.h"
 #include "xdrive_src.h"
 
 #define SMALL_STACK_WORDS   256u        /* 1 KB */
@@ -51,8 +52,8 @@
 
 #define PRIO_ETH            7u          /* wątek tcpip ma 8 (TCPIP_THREAD_PRIO w lwipopts.h) */
 #define PRIO_TOP            6u
-#define PRIO_XDRIVE         5u          /* klient HSFZ: zwykle śpi w netconn_recv; odczyt ważniejszy niż rysowanie */
-#define XDRIVE_STACK_WORDS  1024u       /* 4 KB: snprintf, odpowiedź UDS (256 B), wywołania netconn */
+#define PRIO_BMW            5u          /* łącze z autem: zwykle śpi w netconn_recv; odczyt ważniejszy niż rysowanie */
+#define BMW_STACK_WORDS     1536u       /* 6 KB: snprintf, odpowiedź UDS (256 B), skan (lista błędów na stosie), netconn */
 #define PRIO_CONSOLE        4u
 #define PRIO_BUTTON         4u
 #define PRIO_TOUCH          4u
@@ -64,7 +65,7 @@
 
 /* ---- Zadania i obiekty ---------------------------------------------------- */
 
-static tcb_t xdrive_tcb;
+static tcb_t bmw_tcb;
 static tcb_t top_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, gui_tcb;
 
 static uint32_t top_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
@@ -73,7 +74,7 @@ static uint32_t button_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t touch_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t www_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t gui_stack[GUI_STACK_WORDS] OS_STACK_ALIGN;
-static uint32_t xdrive_stack[XDRIVE_STACK_WORDS] OS_STACK_ALIGN;
+static uint32_t bmw_stack[BMW_STACK_WORDS] OS_STACK_ALIGN;
 
 static os_sem_t   button_sem;
 static os_mutex_t con_mutex;
@@ -102,7 +103,7 @@ void bsp_button_callback(void)
 /* ---- Statystyki i pulpit --------------------------------------------------- */
 
 static tcb_t *const app_tasks[] = {
-    &top_tcb, &xdrive_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &gui_tcb,
+    &top_tcb, &bmw_tcb, &console_tcb, &button_tcb, &touch_tcb, &www_tcb, &gui_tcb,
 };
 enum {
     N_APP   = sizeof app_tasks / sizeof app_tasks[0],
@@ -498,12 +499,13 @@ static void handle_line(const char *line, uint32_t chars)
                "  home   pulpit (to samo robi przycisk B1)\n"
                "  menu   menu aplikacji\n"
                "  wstecz  jak przycisk <: tam, skad otwarto aplikacje\n"
-               "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie, 5 xDrive\n"
+               "  app N  otworz aplikacje: 0 Monitor, 1 Dziennik, 2 Rozszczepienie, 3 Ustawienia, 4 O systemie, 5 xDrive, 6 Bledy, 7 Odczyty\n"
                "  tab N  Monitor, zakladka N: 0 Przeglad, 1 Zadania, 2 Wykresy, 3 Oscyloskop, 4 Siec\n"
                "  nagraj  oscyloskop: nagraj najblizsze 320 ms (kto mial procesor)\n"
                "  gra    Rozszczepienie: pokaz, komputer gra sam ze soba\n"
+               "  bmw ip A.B.C.D [port] | szukaj | rozlacz | stan  lacze z autem po HSFZ (albo symulator na PC)\n"
+               "  bmw skan | bledy | odczyty  pamiec bledow (tylko 0 km/h) i odczyty na UART\n"
                "  xdrive sym|brak|tyl|4x4|moment N  ekran xDrive: symulator na plytce\n"
-               "  xdrive ip A.B.C.D [port] | szukaj | stan  ekran xDrive: odczyt po HSFZ (auto / symulator na PC)\n"
                "  help   ta pomoc\n"
                "inne linie: echo z liczba znakow (test, czy nic nie ginie)\n");
     }
@@ -571,6 +573,10 @@ static void handle_line(const char *line, uint32_t chars)
         ui_show_app(UI_APP_GAME);
         ui_game_demo();
         printf("gra: pokaz (komputer kontra komputer)\n");
+    }
+    else if (strncmp(line, "bmw", 3) == 0)
+    {
+        bmw_link_command(line[3] == ' ' ? line + 4 : "");
     }
     else if (strncmp(line, "xdrive", 6) == 0)
     {
@@ -736,6 +742,7 @@ int main(void)
     os_sem_init(&button_sem, 0);
     os_mutex_init(&con_mutex);
     xdrive_src_init();
+    bmw_link_init();
 
     os_task_create(&top_tcb,     "top",      top_task,     NULL, PRIO_TOP,     top_stack,     BIG_STACK_WORDS);
     os_task_create(&console_tcb, "konsola",  console_task, NULL, PRIO_CONSOLE, console_stack, BIG_STACK_WORDS);
@@ -746,7 +753,7 @@ int main(void)
     ui_cfg.disp = lcd_console_display();
     ui_cfg.heap = ext_ram_gui(&ui_cfg.heap_size);
     os_task_create(&gui_tcb,     "gui",      ui_task,      &ui_cfg,      PRIO_GUI,     gui_stack,     GUI_STACK_WORDS);
-    os_task_create(&xdrive_tcb,  "xdrive",   xdrive_task,  NULL, PRIO_XDRIVE,  xdrive_stack,  XDRIVE_STACK_WORDS);
+    os_task_create(&bmw_tcb,     "bmw",      bmw_link_task, NULL, PRIO_BMW,    bmw_stack,     BMW_STACK_WORDS);
     net_start(PRIO_ETH, PORT_MAX_SYSCALL_PRIO, on_net_event);   /* zadanie eth: sprzęt, lwIP, DHCP */
 
     /* Przerwania wołające API RTOS-a: priorytet nie pilniejszy niż granica z port_config.h. */

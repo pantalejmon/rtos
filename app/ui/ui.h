@@ -22,6 +22,8 @@ typedef enum {
     UI_APP_SETTINGS,
     UI_APP_ABOUT,
     UI_APP_XDRIVE,                      /* xDrive: moment na przednią oś (projekt ~/projekty/xdrive) */
+    UI_APP_DTC,                         /* Błędy: pamięć błędów sterowników BMW (tylko odczyt) */
+    UI_APP_LIVE,                        /* Odczyty: PID-y OBD i hipotezy BMW */
     UI_APP_COUNT,
     UI_HOME = -1,                       /* pulpit z widżetami */
     UI_MENU = -2,                       /* menu: siatka wszystkich aplikacji */

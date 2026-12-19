@@ -17,9 +17,14 @@ add_library(bmw OBJECT
     ${XDRIVE_DIR}/core/hsfz.c
     ${XDRIVE_DIR}/core/uds.c
     ${XDRIVE_DIR}/core/lmv.c
+    ${XDRIVE_DIR}/core/dtc.c
+    ${XDRIVE_DIR}/core/obd.c
+    ${XDRIVE_DIR}/core/bmwdid.c
     ${XDRIVE_DIR}/transport/whitelist.c
     ${XDRIVE_DIR}/transport/transport_lwip.c
     ${XDRIVE_DIR}/app/diag.c
+    ${XDRIVE_DIR}/app/scan.c
+    ${XDRIVE_DIR}/app/live.c
 )
 target_include_directories(bmw PUBLIC
     ${XDRIVE_DIR}/core
