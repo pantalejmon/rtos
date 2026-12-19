@@ -203,8 +203,13 @@ static void timer_cb(lv_timer_t *t)
         lv_obj_set_hidden(lbl_nodata, false);
         lv_label_set_text(lbl_nm, "—");
         lv_obj_set_style_text_color(lbl_nm, C_DIM, 0);
-        lv_label_set_text_fmt(lbl_caption, "brak odczytu od %u.%u s", (unsigned)(s.age_ms / 1000u),
-                              (unsigned)(s.age_ms % 1000u / 100u));
+        if (s.status[0] != '\0')
+            lv_label_set_text_fmt(lbl_caption, "%s · %s", s.status, s.source);
+        else if (s.valid)
+            lv_label_set_text_fmt(lbl_caption, "brak odczytu od %u.%u s", (unsigned)(s.age_ms / 1000u),
+                                  (unsigned)(s.age_ms % 1000u / 100u));
+        else
+            lv_label_set_text_fmt(lbl_caption, "brak odczytu · %s", s.source);
     }
     lv_obj_invalidate(scheme);
 }

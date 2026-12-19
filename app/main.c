@@ -54,6 +54,8 @@
 #define PRIO_ETH            7u          /* wątek tcpip ma 8 (TCPIP_THREAD_PRIO w lwipopts.h) */
 #define PRIO_TOP            6u
 #define PRIO_HIGH           5u
+#define PRIO_XDRIVE         5u          /* klient HSFZ: zwykle śpi w netconn_recv; odczyt ważniejszy niż rysowanie */
+#define XDRIVE_STACK_WORDS  1024u       /* 4 KB: snprintf, odpowiedź UDS (256 B), wywołania netconn */
 #define PRIO_CONSOLE        4u
 #define PRIO_BUTTON         4u
 #define PRIO_TOUCH          4u
@@ -73,6 +75,7 @@ volatile uint32_t app_led_toggle_ms = 500u;
 
 /* ---- Zadania i obiekty ---------------------------------------------------- */
 
+static tcb_t xdrive_tcb;
 static tcb_t top_tcb, high_tcb, console_tcb, button_tcb, touch_tcb, www_tcb, gui_tcb, mid_tcb, led_tcb, low_tcb;
 
 static uint32_t top_stack[BIG_STACK_WORDS] OS_STACK_ALIGN;
@@ -85,6 +88,7 @@ static uint32_t high_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t mid_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t led_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
 static uint32_t low_stack[SMALL_STACK_WORDS] OS_STACK_ALIGN;
+static uint32_t xdrive_stack[XDRIVE_STACK_WORDS] OS_STACK_ALIGN;
 
 static os_sem_t   button_sem;
 static os_mutex_t con_mutex;
@@ -577,7 +581,8 @@ static void handle_line(const char *line, uint32_t chars)
                "  tab N  Monitor, zakladka N: 0 Przeglad, 1 Zadania, 2 Wykresy, 3 Oscyloskop, 4 Siec\n"
                "  nagraj  oscyloskop: nagraj 480-800 ms najblizszej sekundy\n"
                "  gra    Rozszczepienie: pokaz, komputer gra sam ze soba\n"
-               "  xdrive sym|brak|tyl|4x4|moment N  ekran xDrive: dane z symulatora na plytce\n"
+               "  xdrive sym|brak|tyl|4x4|moment N  ekran xDrive: symulator na plytce\n"
+               "  xdrive ip A.B.C.D [port] | szukaj | stan  ekran xDrive: odczyt po HSFZ (auto / symulator na PC)\n"
                "  sredni N  zadanie sredni liczy N ms na sekunde (0-800; inwersja)\n"
                "  dziedziczenie 0|1  wylacz / wlacz dziedziczenie priorytetu\n"
                "  help   ta pomoc\n"
@@ -838,6 +843,7 @@ int main(void)
     os_sem_init(&button_sem, 0);
     os_mutex_init(&con_mutex);
     os_mutex_init(&res_mutex);
+    xdrive_src_init();
 
     os_task_create(&top_tcb,     "top",      top_task,     NULL, PRIO_TOP,     top_stack,     BIG_STACK_WORDS);
     os_task_create(&high_tcb,    "wysoki",   high_task,    NULL, PRIO_HIGH,    high_stack,    SMALL_STACK_WORDS);
@@ -852,6 +858,7 @@ int main(void)
     os_task_create(&mid_tcb,     "sredni",   mid_task,     NULL, PRIO_MID,     mid_stack,     SMALL_STACK_WORDS);
     os_task_create(&led_tcb,     "led",      led_task,     NULL, PRIO_LED,     led_stack,     SMALL_STACK_WORDS);
     os_task_create(&low_tcb,     "niski",    low_task,     NULL, PRIO_LOW,     low_stack,     SMALL_STACK_WORDS);
+    os_task_create(&xdrive_tcb,  "xdrive",   xdrive_task,  NULL, PRIO_XDRIVE,  xdrive_stack,  XDRIVE_STACK_WORDS);
     net_start(PRIO_ETH, PORT_MAX_SYSCALL_PRIO, on_net_event);   /* zadanie eth: sprzęt, lwIP, DHCP */
 
     /* Przerwania wołające API RTOS-a: priorytet nie pilniejszy niż granica z port_config.h. */
